@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Cleartext HTTP is needed for Jellyfin servers on the LAN. The app itself only accepts
+      http:// URLs that resolve to private/loopback addresses, and shows a warning to the user.
+      HTTPS remains the default and recommended option. No user-installed or "trust all" anchors.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

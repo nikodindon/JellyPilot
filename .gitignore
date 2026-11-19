@@ -1,0 +1,25 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+captures/
+*.apk
+*.aab
+*.hprof
+
+# Local secrets & machine config
+local.properties
+.env
+.env.*
+!/.env.example
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Logs and OS files
+*.log
+capture*.png
