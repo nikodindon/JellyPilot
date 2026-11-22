@@ -1,0 +1,97 @@
+# Architecture
+
+JellyPilot v0.1 is a single-module Android application (`:app`) written in Kotlin with Jetpack Compose and
+Material 3. The package layout mirrors the target architecture described in the README so that Gradle modules can
+be split later without moving code.
+
+## Layers
+
+```
+feature (Compose screens + ViewModels)
+        ↓ use cases
+domain (models + use cases)
+        ↓ repository interfaces
+data (Jellyfin DTO mapping, repositories, Paging 3)
+        ↓
+core (network, security, storage, design system, navigation, utilities)
+```
+
+Dependency inversion is handled by Hilt: repositories are declared in `data/repository`, bound in
+`RepositoryModule`, and consumed by use cases/ViewModels through interfaces. ViewModels never call the Jellyfin SDK
+directly.
+
+### Responsibilities
+
+| Package | Responsibility |
+|---|---|
+| `core/common` | `AppResult`/`AppError`, coroutine dispatcher qualifiers |
+| `core/designsystem` | OLED dark and light themes, Inter typography, shapes, `PosterCard`, `HeroBanner`, shimmer skeletons, empty/error states |
+| `core/navigation` | Type-safe routes, single `NavHost`, five-tab bottom bar, back-stack rules |
+| `core/network` | SDK factory, authenticated OkHttp/Coil clients, image URL builder, server URL validation and security policy |
+| `core/security` | Keystore-backed AES/GCM token store and in-memory `SessionManager` |
+| `core/datastore` | Non-secret preferences (theme, onboarding flag, server metadata, persistent device id) |
+| `core/database` | Room cache of item details (JSON payload, timestamp) |
+| `core/util` | duration/progress formatting and shared media labels |
+| `data/model` | Jellyfin SDK DTO → domain mapping |
+| `data/repository` | Auth, library, item and server repositories; all SDK calls run on `Dispatchers.IO` |
+| `data/paging` | Paging 3 source over `/Items` |
+| `domain/usecase` | `ValidateServer`, `SignIn`, `GetLibraries`, `GetHomeRows`, `GetItemDetail` |
+| `feature/*` | Onboarding, add-server, login, home, library, detail, search placeholder, pilot placeholder, profile |
+
+## State and data flow
+
+Screens observe an immutable `UiState` exposed as `StateFlow`; actions are passed as lambdas to stateless
+composables. One-shot navigation is expressed with callbacks (`onSignedIn`, `onOpenItem`, …). Errors are mapped to
+`AppError` (`Network`, `Unauthorized`, `NotJellyfin`, `ServerTooOld`, `NotPrivateAddress`, …) so every screen can
+offer a translated, actionable message.
+
+Home loads Resume, Next Up and Latest concurrently with `async`; each row is optional, so a single failing endpoint
+does not blank the whole page. Library items use Paging 3 (`LibraryPagingSource`) and survive configuration changes.
+Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
+`/UserLibrary/Items/{id}` and similar items.
+
+## Navigation
+
+- Single `NavHost` in `MainActivity`, type-safe routes (`@Serializable` data objects/data classes).
+- Splash is kept as the anchor while onboarding/session restore runs.
+- Add-server and onboarding exit the activity on back; login returns to add-server; login success clears back to
+  splash; logout clears to add-server and wipes the in-memory session.
+- Five top-level destinations: Accueil, Bibliothèque, Recherche, Pilote, Profil. Search and Pilot are polished
+  placeholders in v0.1 (roadmap v0.3/v0.7).
+
+## Storage and security
+
+- Access token: AES/GCM key generated in the Android Keystore, stored encrypted in a private preferences file.
+  Tokens are never written to logs, DataStore, Room or git.
+- Device id: random UUID persisted in DataStore and reused in the `Authorization: MediaBrowser …` header.
+- Non-secret session metadata (server name/version, user id/name) is stored in DataStore so the app can restore
+  without asking for the password.
+- HTTP: the network security config allows cleartext because Android cannot express private IP ranges, but
+  `ServerUrlValidator` only accepts cleartext for loopback, RFC 1918/link-local, CGNAT/Tailscale, `*.local`,
+  `*.ts.net` and single-label LAN hosts. Public hosts require HTTPS and the UI shows a warning for cleartext.
+- No trust-all certificate logic and no telemetry.
+
+## Cache
+
+Room stores a serialized detail payload with the item id and timestamp. Reads are cache-first; writes happen after a
+successful network refresh. A 30-day purge keeps the cache bounded. v0.1 intentionally caches details only, not
+images or playback data.
+
+## Design decisions
+
+- **Jellyfin SDK 1.8.0**: 1.9.x is compiled with Kotlin 2.4 metadata, incompatible with the Kotlin 2.2 toolchain.
+- **SDK on IO**: the SDK performs blocking OkHttp work on the caller dispatcher; every repository call is wrapped in
+  `withContext(io)`. Creating the SDK needs an Android `Context` (android platform module), injected by Hilt.
+- **No public user picker by default**: some Jellyfin servers do not expose public users, so login always supports
+  username/password and additionally shows public users and Quick Connect when available.
+- **Theme label**: dark mode is called “Sombre”/“Dark” to fit the segmented control; the OLED note below the control
+  documents the true-black background.
+- **Pragmatic detekt limits**: composable functions are naturally long; `LongMethod` is raised to 250 and
+  `LongParameterList` to 12 instead of suppressing every screen.
+
+## Testing
+
+- JVM: JUnit 5 tests cover URL validation, formatters, DTO mappers and Login/Home/Library/Detail ViewModels.
+- Instrumented: one Compose test drives `LoginScreen` with mocked repositories and verifies the sign-in callback.
+- Commands: `./gradlew testDebugUnitTest`, `./gradlew connectedDebugAndroidTest`,
+  `./gradlew ktlintCheck detekt`.
