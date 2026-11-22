@@ -1,0 +1,117 @@
+package fr.jellypilot.app.data.model
+
+import fr.jellypilot.app.domain.model.CollectionType
+import fr.jellypilot.app.domain.model.MediaKind
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.UserDto
+import org.jellyfin.sdk.model.api.UserItemDataDto
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.util.UUID
+import org.jellyfin.sdk.model.api.CollectionType as SdkCollectionType
+
+class MediaMappersTest {
+    @Test
+    fun `maps a movie with images, progress and people`() {
+        val id = UUID.randomUUID()
+        val dto =
+            BaseItemDto(
+                id = id,
+                name = "Dune",
+                type = BaseItemKind.MOVIE,
+                overview = "A desert planet.",
+                productionYear = 2021,
+                runTimeTicks = 9_000_000_000,
+                communityRating = 8.2f,
+                officialRating = "12",
+                imageTags = mapOf(ImageType.PRIMARY to "poster-tag"),
+                backdropImageTags = listOf("backdrop-tag"),
+                userData =
+                    UserItemDataDto(
+                        rating = null,
+                        playedPercentage = null,
+                        unplayedItemCount = null,
+                        playbackPositionTicks = 4_500_000_000,
+                        playCount = 0,
+                        isFavorite = false,
+                        likes = null,
+                        lastPlayedDate = null,
+                        played = false,
+                        key = "",
+                        itemId = UUID.randomUUID(),
+                    ),
+                genres = listOf("Science Fiction"),
+            )
+
+        val item = dto.toMediaItem("https://jellyfin.example.com")
+
+        assertEquals(id.toString(), item.id)
+        assertEquals("Dune", item.name)
+        assertEquals(MediaKind.Movie, item.kind)
+        assertEquals(2021, item.year)
+        assertEquals(0.5f, item.progress)
+        assertTrue(item.posterUrl.orEmpty().contains("/Items/$id/Images/Primary"))
+        assertTrue(item.backdropUrl.orEmpty().contains("tag=backdrop-tag"))
+        assertEquals(listOf("Science Fiction"), item.genres)
+    }
+
+    @Test
+    fun `falls back to the poster when there is no backdrop`() {
+        val id = UUID.randomUUID()
+        val dto =
+            BaseItemDto(
+                id = id,
+                name = "No backdrop",
+                type = BaseItemKind.MOVIE,
+                imageTags = mapOf(ImageType.PRIMARY to "poster-tag"),
+            )
+
+        val item = dto.toMediaItem("http://127.0.0.1:8096")
+
+        assertEquals(item.posterUrl, item.backdropUrl)
+        assertNull(item.progress)
+    }
+
+    @Test
+    fun `maps library collection types`() {
+        val movies =
+            BaseItemDto(
+                id = UUID.randomUUID(),
+                name = "Films",
+                type = BaseItemKind.COLLECTION_FOLDER,
+                collectionType = SdkCollectionType.MOVIES,
+            ).toMediaLibrary()
+        val shows =
+            BaseItemDto(
+                id = UUID.randomUUID(),
+                name = "Séries",
+                type = BaseItemKind.COLLECTION_FOLDER,
+                collectionType = SdkCollectionType.TVSHOWS,
+            ).toMediaLibrary()
+
+        assertEquals(CollectionType.Movies, movies.collectionType)
+        assertEquals(CollectionType.TvShows, shows.collectionType)
+    }
+
+    @Test
+    fun `maps public users with an optional avatar`() {
+        val id = UUID.randomUUID()
+        val user =
+            UserDto(
+                id = id,
+                name = "demo",
+                hasPassword = true,
+                hasConfiguredPassword = true,
+                hasConfiguredEasyPassword = false,
+                primaryImageTag = "avatar-tag",
+            ).toAuthUser("http://127.0.0.1:8096")
+
+        assertEquals("demo", user.name)
+        assertTrue(user.hasPassword)
+        assertTrue(user.imageUrl.orEmpty().contains("tag=avatar-tag"))
+    }
+}
