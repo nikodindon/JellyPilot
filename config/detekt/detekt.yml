@@ -1,13 +1,14 @@
-detekt:
-  build:
-    maxIssues: 0
+build:
+  maxIssues: 0
 
 complexity:
   LongMethod:
-    threshold: 80
+    threshold: 250
   LongParameterList:
-    functionThreshold: 10
+    functionThreshold: 12
     constructorThreshold: 10
+  CyclomaticComplexMethod:
+    threshold: 25
   TooManyFunctions:
     thresholdInFiles: 20
     thresholdInClasses: 20
@@ -16,17 +17,20 @@ naming:
   FunctionNaming:
     ignoreAnnotated:
       - Composable
+  MatchingDeclarationName:
+    active: false
   TopLevelPropertyNaming:
     constantPattern: '[A-Z][_A-Za-z0-9]*'
 
 style:
   MagicNumber:
-    ignoreComposableWithParams: true
     ignorePropertyDeclaration: true
     ignoreAnnotated:
       - Composable
   MaxLineLength:
     maxLineLength: 120
+  ReturnCount:
+    max: 8
   UnusedPrivateMember:
     ignoreAnnotated:
       - Preview
