@@ -1,0 +1,188 @@
+package fr.jellypilot.app.data.repository
+
+import fr.jellypilot.app.core.common.AppResult
+import fr.jellypilot.app.core.common.IoDispatcher
+import fr.jellypilot.app.core.database.CachedItemDao
+import fr.jellypilot.app.core.database.CachedItemEntity
+import fr.jellypilot.app.core.network.JellyfinClient
+import fr.jellypilot.app.core.network.runCatchingApi
+import fr.jellypilot.app.core.security.SessionManager
+import fr.jellypilot.app.data.model.toMediaItem
+import fr.jellypilot.app.domain.model.MediaItem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.ItemFields
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class ItemRepositoryImpl
+    @Inject
+    constructor(
+        private val client: JellyfinClient,
+        private val sessionManager: SessionManager,
+        private val cachedItemDao: CachedItemDao,
+        @IoDispatcher private val io: CoroutineDispatcher,
+    ) : ItemRepository {
+        private val json =
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+            }
+
+        private val rowFields =
+            listOf(
+                ItemFields.OVERVIEW,
+                ItemFields.GENRES,
+                ItemFields.PEOPLE,
+                ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
+            )
+
+        override suspend fun resume(limit: Int): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .itemsApi
+                            .getResumeItems(
+                                userId = UUID.fromString(session.userId),
+                                limit = limit,
+                                fields = rowFields,
+                                enableUserData = true,
+                                imageTypeLimit = 1,
+                                enableImageTypes = listOf(ImageType.PRIMARY, ImageType.BACKDROP),
+                            ).content
+                    AppResult.Success(response.items.map { it.toMediaItem(session.serverUrl) })
+                }
+            }
+
+        override suspend fun nextUp(limit: Int): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .tvShowsApi
+                            .getNextUp(
+                                userId = UUID.fromString(session.userId),
+                                limit = limit,
+                                fields = rowFields,
+                                enableUserData = true,
+                                enableImages = true,
+                                imageTypeLimit = 1,
+                                enableImageTypes = listOf(ImageType.PRIMARY, ImageType.BACKDROP),
+                            ).content
+                    AppResult.Success(response.items.map { it.toMediaItem(session.serverUrl) })
+                }
+            }
+
+        override suspend fun latest(limit: Int): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .userLibraryApi
+                            .getLatestMedia(
+                                userId = UUID.fromString(session.userId),
+                                limit = limit,
+                                fields = rowFields,
+                                enableImages = true,
+                                imageTypeLimit = 1,
+                                enableImageTypes = listOf(ImageType.PRIMARY, ImageType.BACKDROP),
+                                enableUserData = true,
+                                groupItems = false,
+                            ).content
+                    AppResult.Success(response.map { it.toMediaItem(session.serverUrl) })
+                }
+            }
+
+        override suspend fun detail(itemId: String): AppResult<MediaItem> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val uuid = UUID.fromString(itemId)
+                    val item =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .userLibraryApi
+                            .getItem(
+                                itemId = uuid,
+                                userId = UUID.fromString(session.userId),
+                            ).content
+                            .toMediaItem(session.serverUrl)
+                    cache(item)
+                    AppResult.Success(item)
+                }
+            }
+
+        override suspend fun similar(
+            itemId: String,
+            limit: Int,
+        ): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val uuid = UUID.fromString(itemId)
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .libraryApi
+                            .getSimilarItems(
+                                itemId = uuid,
+                                userId = UUID.fromString(session.userId),
+                                limit = limit,
+                                fields = rowFields,
+                            ).content
+                    AppResult.Success(
+                        response.items
+                            .filterNot { it.id.toString() == itemId }
+                            .map { it.toMediaItem(session.serverUrl) },
+                    )
+                }
+            }
+
+        override fun observeCachedDetail(itemId: String): Flow<MediaItem?> =
+            flow {
+                val session = sessionManager.current() ?: return@flow
+                emitAll(
+                    cachedItemDao.observe(itemId, session.serverUrl).map { entity ->
+                        entity?.let { runCatching { json.decodeFromString<MediaItem>(it.payload) }.getOrNull() }
+                    },
+                )
+            }.flowOn(io)
+
+        private suspend fun cache(item: MediaItem) =
+            withContext(io) {
+                val session = sessionManager.current() ?: return@withContext
+                cachedItemDao.upsert(
+                    CachedItemEntity(
+                        itemId = item.id,
+                        serverUrl = session.serverUrl,
+                        payload = json.encodeToString(MediaItem.serializer(), item),
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+                cachedItemDao.purgeOlderThan(System.currentTimeMillis() - CACHE_MAX_AGE_MS)
+            }
+
+        private companion object {
+            const val CACHE_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+        }
+    }

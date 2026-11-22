@@ -55,6 +55,7 @@
     <string name="server_error_tls">Certificat TLS refusé. Vérifiez le certificat du serveur.</string>
     <string name="server_error_generic">Impossible de valider ce serveur.</string>
     <string name="server_change_url">Modifier l\'adresse</string>
+    <string name="server_check">Vérifier le serveur</string>
 
     <!-- Connexion -->
     <string name="login_title">Connexion</string>
@@ -78,6 +79,7 @@
     <string name="login_error_server">Serveur injoignable. Vérifiez votre connexion.</string>
     <string name="login_error_generic">La connexion a échoué.</string>
     <string name="login_server_line">%1$s · %2$s</string>
+    <string name="login_or">ou</string>
     <string name="cd_avatar_of">Avatar de %1$s</string>
 
     <!-- Accueil -->
@@ -110,6 +112,7 @@
     <string name="detail_no_overview">Pas encore de synopsis.</string>
     <string name="detail_play_soon">Le lecteur arrive dans la prochaine version.</string>
     <string name="detail_rating_none">Non noté</string>
+    <string name="rating_value">★ %1$s</string>
     <string name="detail_type_movie">Film</string>
     <string name="detail_type_series">Série</string>
     <string name="detail_type_episode">Épisode</string>
@@ -128,20 +131,25 @@
     <string name="pilot_placeholder_title">Pilote en préparation</string>
     <string name="pilot_placeholder_body">Télécommande des sessions, scan de bibliothèque, tableau de bord serveur et Wake-on-LAN arrivent progressivement.</string>
     <string name="pilot_feature_sessions">Sessions actives</string>
+    <string name="pilot_feature_sessions_desc">Contrôlez la lecture sur vos autres appareils.</string>
     <string name="pilot_feature_scan">Scan &amp; tâches</string>
+    <string name="pilot_feature_scan_desc">Lancez un scan et suivez les tâches planifiées.</string>
     <string name="pilot_feature_wol">Wake-on-LAN</string>
+    <string name="pilot_feature_wol_desc">Réveillez votre serveur Linux Mint à distance.</string>
     <string name="pilot_badge">v0.7</string>
 
     <!-- Profil -->
     <string name="profile_title">Profil</string>
     <string name="profile_account">Compte</string>
+    <string name="profile_account_server">Connecté à %1$s</string>
     <string name="profile_signed_in_as">Connecté en tant que %1$s</string>
     <string name="profile_server">Serveur</string>
     <string name="profile_appearance">Apparence</string>
     <string name="profile_theme">Thème</string>
     <string name="theme_system">Système</string>
     <string name="theme_light">Clair</string>
-    <string name="theme_dark">Sombre OLED</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="profile_theme_note">Le thème sombre utilise un noir OLED pur.</string>
     <string name="profile_dynamic_color">Couleurs Material You</string>
     <string name="profile_dynamic_color_desc">Palette dynamique issue du fond d\'écran (Android 12+).</string>
     <string name="profile_logout_confirm_title">Se déconnecter ?</string>

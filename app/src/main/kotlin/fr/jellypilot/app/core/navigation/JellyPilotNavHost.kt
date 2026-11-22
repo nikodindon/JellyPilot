@@ -1,0 +1,184 @@
+package fr.jellypilot.app.core.navigation
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import fr.jellypilot.app.feature.auth.LoginScreen
+import fr.jellypilot.app.feature.detail.DetailScreen
+import fr.jellypilot.app.feature.home.HomeScreen
+import fr.jellypilot.app.feature.library.LibraryScreen
+import fr.jellypilot.app.feature.onboarding.OnboardingScreen
+import fr.jellypilot.app.feature.onboarding.SplashScreen
+import fr.jellypilot.app.feature.onboarding.StartDestination
+import fr.jellypilot.app.feature.pilot.PilotScreen
+import fr.jellypilot.app.feature.search.SearchScreen
+import fr.jellypilot.app.feature.server.AddServerScreen
+import fr.jellypilot.app.feature.settings.ProfileScreen
+
+@Composable
+fun JellyPilotNavHost(modifier: Modifier = Modifier) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val activity = context.findActivity()
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val showBottomBar =
+        TopLevelDestinations.any { destination ->
+            currentDestination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+        }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showBottomBar) {
+                JellyPilotBottomBar(
+                    currentDestination = currentDestination,
+                    onSelect = { destination -> navController.navigateToTab(destination.route) },
+                )
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = SplashRoute,
+            modifier = Modifier.padding(padding),
+            enterTransition = {
+                fadeIn(tween(220)) + slideInHorizontally(tween(260), initialOffsetX = { it / 12 })
+            },
+            exitTransition = { fadeOut(tween(150)) },
+            popEnterTransition = { fadeIn(tween(200)) },
+            popExitTransition = {
+                fadeOut(tween(170)) + slideOutHorizontally(tween(240), targetOffsetX = { it / 12 })
+            },
+        ) {
+            composable<SplashRoute> {
+                SplashScreen(
+                    onResolved = { target ->
+                        when (target) {
+                            StartDestination.Onboarding -> navController.navigate(OnboardingRoute)
+                            StartDestination.AddServer -> navController.navigate(AddServerRoute)
+                            StartDestination.Login -> navController.navigate(LoginRoute)
+                            StartDestination.Home ->
+                                navController.navigate(HomeRoute) {
+                                    popUpTo<SplashRoute> { inclusive = true }
+                                }
+                        }
+                    },
+                )
+            }
+
+            composable<OnboardingRoute> {
+                BackHandler { activity?.finish() }
+                OnboardingScreen(
+                    onFinished = {
+                        navController.navigate(AddServerRoute) {
+                            popUpTo<OnboardingRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable<AddServerRoute> {
+                BackHandler { activity?.finish() }
+                AddServerScreen(
+                    onContinue = { navController.navigate(LoginRoute) },
+                    onBack = { activity?.finish() },
+                )
+            }
+
+            composable<LoginRoute> {
+                LoginScreen(
+                    onSignedIn = {
+                        navController.navigate(HomeRoute) {
+                            popUpTo<SplashRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onBack = {
+                        navController.navigate(AddServerRoute) {
+                            popUpTo<LoginRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable<HomeRoute> {
+                HomeScreen(
+                    onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
+                )
+            }
+
+            composable<LibraryRoute> {
+                LibraryScreen(
+                    onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
+                )
+            }
+
+            composable<SearchRoute> {
+                SearchScreen(
+                    onExploreLibraries = { navController.navigateToTab(LibraryRoute) },
+                )
+            }
+
+            composable<PilotRoute> {
+                PilotScreen()
+            }
+
+            composable<ProfileRoute> {
+                ProfileScreen(
+                    onSignedOut = {
+                        navController.navigate(AddServerRoute) {
+                            popUpTo<HomeRoute> { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable<DetailRoute> {
+                DetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
+                )
+            }
+        }
+    }
+}
+
+private fun NavHostController.navigateToTab(route: Any) {
+    navigate(route) {
+        popUpTo<HomeRoute> { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }

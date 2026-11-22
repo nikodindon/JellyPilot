@@ -1,0 +1,72 @@
+package fr.jellypilot.app.feature.detail
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.jellypilot.app.core.common.AppError
+import fr.jellypilot.app.core.common.AppResult
+import fr.jellypilot.app.domain.model.MediaItem
+import fr.jellypilot.app.domain.usecase.GetItemDetailUseCase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@Immutable
+data class DetailUiState(
+    val item: MediaItem? = null,
+    val similar: List<MediaItem> = emptyList(),
+    val isLoading: Boolean = true,
+    val error: AppError? = null,
+)
+
+@HiltViewModel
+class DetailViewModel
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        private val getItemDetail: GetItemDetailUseCase,
+    ) : ViewModel() {
+        private val itemId: String = requireNotNull(savedStateHandle.get<String>("itemId"))
+
+        private val _state = MutableStateFlow(DetailUiState())
+        val state: StateFlow<DetailUiState> = _state.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                getItemDetail.cached(itemId).collect { cached ->
+                    if (cached != null) {
+                        _state.update { it.copy(item = cached, isLoading = it.item == null) }
+                    }
+                }
+            }
+            load()
+        }
+
+        fun retry() = load()
+
+        private fun load() {
+            viewModelScope.launch {
+                _state.update { it.copy(isLoading = it.item == null, error = null) }
+                when (val result = getItemDetail(itemId)) {
+                    is AppResult.Success ->
+                        _state.update {
+                            it.copy(
+                                item = result.data.item,
+                                similar = result.data.similar,
+                                isLoading = false,
+                                error = null,
+                            )
+                        }
+                    is AppResult.Failure ->
+                        _state.update {
+                            it.copy(isLoading = false, error = result.error)
+                        }
+                }
+            }
+        }
+    }
