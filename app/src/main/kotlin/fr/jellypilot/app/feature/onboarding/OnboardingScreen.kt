@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -156,7 +158,15 @@ fun OnboardingScreen(
                         .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val pageDescription =
+                    stringResource(R.string.onboarding_page, pagerState.currentPage + 1, Slides.size)
+                Row(
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = pageDescription
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     repeat(Slides.size) { index ->
                         val selected = pagerState.currentPage == index
                         val color by animateColorAsState(

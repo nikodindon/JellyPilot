@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">JellyPilot</string>
 
     <!-- Navigation -->
@@ -16,14 +16,12 @@
     <string name="action_skip">Passer</string>
     <string name="action_next">Suivant</string>
     <string name="action_get_started">C\'est parti</string>
-    <string name="action_back">Retour</string>
     <string name="action_play">Lecture</string>
     <string name="action_resume">Reprendre</string>
     <string name="action_more">Plus</string>
     <string name="action_less">Moins</string>
     <string name="action_logout">Se déconnecter</string>
     <string name="action_clear">Effacer</string>
-    <string name="loading">Chargement…</string>
     <string name="badge_coming_soon">Bientôt</string>
     <string name="splash_tagline">Votre Jellyfin, aux commandes.</string>
 
@@ -34,7 +32,7 @@
     <string name="onboarding_slide2_body">Connectez votre Jellyfin en quelques secondes — sur le réseau local ou via Tailscale.</string>
     <string name="onboarding_slide3_title">Tout sous la main</string>
     <string name="onboarding_slide3_body">Reprise de lecture, nouveautés, casting… et bientôt la télécommande des autres lecteurs.</string>
-    <string name="onboarding_page">Page %1$d sur %2$d</string>
+    <string name="onboarding_page">Étape %1$d/%2$d</string>
 
     <!-- Ajout du serveur -->
     <string name="add_server_title">Ajouter un serveur</string>
@@ -47,14 +45,13 @@
     <string name="server_connected_version">%1$s · Jellyfin %2$s</string>
     <string name="server_http_warning_title">Connexion non chiffrée</string>
     <string name="server_http_warning_body">Cette adresse utilise HTTP en clair. Elle doit rester sur votre réseau privé ; privilégiez HTTPS pour un accès distant.</string>
-    <string name="server_error_invalid_url">Adresse invalide. Exemple : http://192.168.1.10:8096</string>
+    <string name="server_error_invalid_url" tools:ignore="Typos">Adresse invalide. Exemple : http://192.168.1.10:8096</string>
     <string name="server_error_private_only">HTTP en clair n\'est autorisé que pour les adresses privées du réseau local. Utilisez HTTPS pour une adresse publique.</string>
     <string name="server_error_unreachable">Serveur injoignable. Vérifiez l\'adresse, le port et que le serveur est allumé.</string>
     <string name="server_error_not_jellyfin">Ce serveur ne répond pas comme un serveur Jellyfin.</string>
     <string name="server_error_version">Version de Jellyfin trop ancienne : 10.11 ou plus récent est requis.</string>
     <string name="server_error_tls">Certificat TLS refusé. Vérifiez le certificat du serveur.</string>
     <string name="server_error_generic">Impossible de valider ce serveur.</string>
-    <string name="server_change_url">Modifier l\'adresse</string>
     <string name="server_check">Vérifier le serveur</string>
 
     <!-- Connexion -->
@@ -74,7 +71,6 @@
     <string name="login_quick_connect_expired">Code expiré. Générez un nouveau code.</string>
     <string name="login_quick_connect_retry">Générer un nouveau code</string>
     <string name="login_public_users">Utilisateurs du serveur</string>
-    <string name="login_selected_user">Utilisateur sélectionné : %1$s</string>
     <string name="login_error_credentials">Identifiants refusés. Vérifiez votre nom d\'utilisateur et votre mot de passe.</string>
     <string name="login_error_server">Serveur injoignable. Vérifiez votre connexion.</string>
     <string name="login_error_generic">La connexion a échoué.</string>
@@ -83,27 +79,23 @@
     <string name="cd_avatar_of">Avatar de %1$s</string>
 
     <!-- Accueil -->
-    <string name="home_title">Accueil</string>
     <string name="home_hello">Bonjour</string>
     <string name="home_hello_name">Bonjour, %1$s</string>
     <string name="home_resume">Reprendre</string>
     <string name="home_next_up">À suivre</string>
     <string name="home_latest">Derniers ajouts</string>
-    <string name="home_continue_watching">Continuer à regarder</string>
     <string name="home_empty_title">Votre bibliothèque vous attend</string>
     <string name="home_empty_body">Aucun média récent à afficher. Lancez un scan depuis Jellyfin ou ajoutez du contenu.</string>
-    <string name="home_error_title">Impossible de charger l\'accueil</string>
     <string name="home_error_body">Vérifiez que votre serveur est joignable, puis réessayez.</string>
-    <string name="home_refresh">Actualiser</string>
 
     <!-- Bibliothèque -->
     <string name="library_title">Bibliothèque</string>
     <string name="library_empty_title">Bibliothèque vide</string>
     <string name="library_empty_body">Aucun élément dans cette bibliothèque pour le moment.</string>
-    <string name="library_error_title">Chargement impossible</string>
-    <string name="library_error_body">Impossible de récupérer le catalogue.</string>
-    <string name="library_item_count">%1$d éléments</string>
-    <string name="library_filter_all">Tout</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d élément</item>
+        <item quantity="other">%1$d éléments</item>
+    </plurals>
 
     <!-- Fiche détail -->
     <string name="detail_overview">Synopsis</string>
@@ -111,14 +103,12 @@
     <string name="detail_similar">Similaires</string>
     <string name="detail_no_overview">Pas encore de synopsis.</string>
     <string name="detail_play_soon">Le lecteur arrive dans la prochaine version.</string>
-    <string name="detail_rating_none">Non noté</string>
     <string name="rating_value">★ %1$s</string>
     <string name="detail_type_movie">Film</string>
     <string name="detail_type_series">Série</string>
     <string name="detail_type_episode">Épisode</string>
     <string name="detail_type_other">Média</string>
     <string name="detail_episode_number">S%1$02d E%2$02d</string>
-    <string name="detail_season_number">Saison %1$d</string>
 
     <!-- Recherche -->
     <string name="search_hint">Rechercher un film, une série…</string>
@@ -136,13 +126,10 @@
     <string name="pilot_feature_scan_desc">Lancez un scan et suivez les tâches planifiées.</string>
     <string name="pilot_feature_wol">Wake-on-LAN</string>
     <string name="pilot_feature_wol_desc">Réveillez votre serveur Linux Mint à distance.</string>
-    <string name="pilot_badge">v0.7</string>
 
     <!-- Profil -->
     <string name="profile_title">Profil</string>
-    <string name="profile_account">Compte</string>
     <string name="profile_account_server">Connecté à %1$s</string>
-    <string name="profile_signed_in_as">Connecté en tant que %1$s</string>
     <string name="profile_server">Serveur</string>
     <string name="profile_appearance">Apparence</string>
     <string name="profile_theme">Thème</string>
@@ -158,12 +145,6 @@
     <string name="profile_version">Version %1$s</string>
     <string name="profile_no_session">Aucune session active</string>
     <string name="profile_server_value">%1$s · %2$s</string>
-    <string name="profile_playback">Lecture</string>
-    <string name="profile_playback_value">Réglages disponibles avec le lecteur (v0.2)</string>
-    <string name="profile_storage">Stockage</string>
-    <string name="profile_storage_value">Cache d\'images et de métadonnées</string>
-    <string name="profile_language">Langue</string>
-    <string name="profile_language_value">Français</string>
 
     <!-- Erreurs -->
     <string name="error_network_title">Réseau indisponible</string>
@@ -179,8 +160,6 @@
     <string name="cd_poster">Affiche de %1$s</string>
     <string name="cd_backdrop">Illustration de %1$s</string>
     <string name="cd_back">Retour</string>
-    <string name="cd_play">Lecture de %1$s</string>
-    <string name="cd_more_options">Plus d\'options</string>
     <string name="duration_hm">%1$d h %2$02d</string>
     <string name="duration_m">%1$d min</string>
 </resources>
