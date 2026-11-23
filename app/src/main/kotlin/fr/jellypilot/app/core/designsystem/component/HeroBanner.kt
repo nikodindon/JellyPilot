@@ -50,7 +50,7 @@ fun HeroBanner(
     badge: String? = null,
     progress: Float? = null,
     imageContentDescription: String? = null,
-    parallaxFraction: Float = 0f,
+    parallaxFraction: () -> Float = { 0f },
 ) {
     Box(
         modifier =
@@ -66,7 +66,7 @@ fun HeroBanner(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationY = parallaxFraction * size.height * 0.12f
+                        translationY = parallaxFraction() * size.height * 0.12f
                         scaleX = 1.08f
                         scaleY = 1.08f
                     },

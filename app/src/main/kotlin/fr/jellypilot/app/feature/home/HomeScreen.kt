@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,13 +71,13 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val soonMessage = stringResource(R.string.detail_play_soon)
     val errorMessage = stringResource(R.string.home_error_body)
+    val greetingHidden by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120
+        }
+    }
     val greetingAlpha by animateFloatAsState(
-        targetValue =
-            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120) {
-                0f
-            } else {
-                1f
-            },
+        targetValue = if (greetingHidden) 0f else 1f,
         label = "homeGreetingAlpha",
     )
 
@@ -151,12 +152,13 @@ fun HomeScreen(
                                     badge = mediaKindLabel(hero.kind),
                                     progress = hero.progress,
                                     imageContentDescription = stringResource(R.string.cd_backdrop, hero.name),
-                                    parallaxFraction =
+                                    parallaxFraction = {
                                         if (listState.firstVisibleItemIndex == 0) {
                                             listState.firstVisibleItemScrollOffset / 600f
                                         } else {
                                             1f
-                                        },
+                                        }
+                                    },
                                 )
                             }
                         }
