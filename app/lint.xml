@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+      Android adaptive icons are only valid as v26 resources. Lint suggests merging the
+      folder for minSdk 26, but AAPT then fails to resolve @mipmap/ic_launcher.
+    -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+
+    <!--
+      Cleartext HTTP is required for private LAN Jellyfin servers. The actual policy is
+      enforced at runtime by ServerUrlValidator, which rejects public cleartext hosts.
+    -->
+    <issue id="InsecureBaseConfiguration">
+        <ignore path="src/main/res/xml/network_security_config.xml" />
+    </issue>
+</lint>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -33,7 +34,7 @@ class TokenStore
             val payload =
                 Base64.encodeToString(iv, Base64.NO_WRAP) + SEPARATOR +
                     Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            prefs.edit().putString(KEY_TOKEN, payload).apply()
+            prefs.edit { putString(KEY_TOKEN, payload) }
         }
 
         fun readToken(): String? {
@@ -49,7 +50,7 @@ class TokenStore
         }
 
         fun clear() {
-            prefs.edit().remove(KEY_TOKEN).apply()
+            prefs.edit { remove(KEY_TOKEN) }
         }
 
         private fun secretKey(): SecretKey {

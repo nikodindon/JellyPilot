@@ -65,6 +65,12 @@ android {
             excludes += "/META-INF/io.netty.versions.properties"
         }
     }
+
+    lint {
+        lintConfig = file("lint.xml")
+        abortOnError = true
+        warningsAsErrors = false
+    }
 }
 
 kotlin {

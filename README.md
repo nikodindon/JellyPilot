@@ -7,6 +7,7 @@
 ![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Status](https://img.shields.io/badge/status-en%20d%C3%A9veloppement-orange)
+[![CI](https://github.com/nikodindon/JellyPilot/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/nikodindon/JellyPilot/actions/workflows/ci.yml)
 
 ---
 

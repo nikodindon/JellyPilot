@@ -58,8 +58,8 @@ fun ShimmerBox(
 
 @Composable
 fun PosterRowSkeleton(
-    count: Int = 4,
     modifier: Modifier = Modifier,
+    count: Int = 4,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
