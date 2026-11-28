@@ -16,7 +16,15 @@ interface LibraryRepository {
     ): PagingSource<Int, MediaItem>
 }
 
+@Suppress("TooManyFunctions")
 interface ItemRepository {
+    suspend fun randomPlayable(
+        parentId: String,
+        options: fr.jellypilot.app.domain.model.LibraryOptions =
+            fr.jellypilot.app.domain.model
+                .LibraryOptions(),
+    ): AppResult<MediaItem>
+
     suspend fun setFavorite(
         itemId: String,
         favorite: Boolean,

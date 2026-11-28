@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,8 @@ fun ProfileScreen(
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var editConnection by rememberSaveable { mutableStateOf(false) }
     val connection by viewModel.connection.collectAsStateWithLifecycle()
+    val savedServers by viewModel.savedServers.collectAsStateWithLifecycle()
+    var selectedServer by remember { mutableStateOf<fr.jellypilot.app.core.datastore.SavedServer?>(null) }
     LaunchedEffect(connection) {
         if (connection == "success") onConnectionChanged()
     }
@@ -152,9 +155,34 @@ fun ProfileScreen(
                 )
                 OutlinedButton(onClick = {
                     viewModel.resetConnection()
+                    selectedServer = null
                     editConnection = true
                 }) {
                     Text(stringResource(R.string.connection_edit))
+                }
+            }
+        }
+
+        item(key = "saved-servers") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.saved_servers), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.saved_servers_note), style = MaterialTheme.typography.bodySmall)
+                savedServers.forEach { server ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            selectedServer = server
+                            viewModel.resetConnection()
+                            editConnection = true
+                        }, modifier = Modifier.weight(1f)) {
+                            Column {
+                                Text(server.name)
+                                Text("${server.username} · ${server.url}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        TextButton(
+                            onClick = { viewModel.forgetServer(server) },
+                        ) { Text(stringResource(R.string.saved_server_forget)) }
+                    }
                 }
             }
         }
@@ -283,8 +311,8 @@ fun ProfileScreen(
 
     if (editConnection) {
         ConnectionDialog(
-            initialUrl = settings.serverUrl.orEmpty(),
-            initialUsername = settings.userName.orEmpty(),
+            initialUrl = selectedServer?.url ?: settings.serverUrl.orEmpty(),
+            initialUsername = selectedServer?.username ?: settings.userName.orEmpty(),
             status = connection,
             onDismiss = { editConnection = false },
             onSave = viewModel::updateConnection,

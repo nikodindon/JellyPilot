@@ -227,4 +227,14 @@
     <string name="library_unplayed">Unwatched</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_next_countdown">%1$s starts in %2$d seconds.</string>
+    <string name="random_play">Play something random</string>
+    <string name="random_loading">Choosing…</string>
+    <string name="random_empty">No playable items match these filters.</string>
+    <string name="random_error">Unable to choose an item. Try again.</string>
+    <string name="search_history">Recent searches</string>
+    <string name="search_clear_history">Clear recent searches</string>
+    <string name="saved_servers">Saved servers</string>
+    <string name="saved_servers_note">Addresses and usernames are remembered. Sign in again to switch servers.</string>
+    <string name="saved_server_forget">Forget</string>
+    <string name="player_error_server">The server cannot provide this stream. Check the media file and Jellyfin transcoding settings.</string>
 </resources>

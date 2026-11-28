@@ -63,16 +63,25 @@ import fr.jellypilot.app.core.util.mediaMetaLine
 import fr.jellypilot.app.domain.model.MediaItem
 import fr.jellypilot.app.domain.model.MediaPerson
 
+private enum class DetailAction { Favorite, Played, Random }
+
 @Composable
 fun DetailScreen(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onPlay: (String) -> Unit,
     onPlayMusic: (String) -> Unit,
+    onPlayRandom: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(state.randomItem) {
+        state.randomItem?.let {
+            viewModel.consumeRandom()
+            onPlayRandom(it)
+        }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -124,8 +133,12 @@ fun DetailScreen(
                         onRetryChildren = viewModel::loadChildren,
                         onPlayEpisode = onPlay,
                         onPlayMusic = onPlayMusic,
-                        onToggleUserData = { favorite ->
-                            if (favorite) viewModel.toggleFavorite() else viewModel.togglePlayed()
+                        onToggleUserData = { action ->
+                            when (action) {
+                                DetailAction.Favorite -> viewModel.toggleFavorite()
+                                DetailAction.Played -> viewModel.togglePlayed()
+                                DetailAction.Random -> viewModel.playRandom()
+                            }
                         },
                     )
             }
@@ -145,7 +158,7 @@ private fun DetailContent(
     onRetryChildren: () -> Unit,
     onPlayEpisode: (String) -> Unit,
     onPlayMusic: (String) -> Unit,
-    onToggleUserData: (Boolean) -> Unit,
+    onToggleUserData: (DetailAction) -> Unit,
 ) {
     var overviewExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -213,6 +226,21 @@ private fun DetailContent(
                                 },
                             ),
                     )
+                    TextButton(
+                        onClick = { onToggleUserData(DetailAction.Random) },
+                        enabled = !childrenState.randomLoading,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (childrenState.randomLoading) R.string.random_loading else R.string.random_play,
+                            ),
+                        )
+                    }
+                    if (childrenState.actionError !=
+                        null
+                    ) {
+                        Text(stringResource(R.string.random_error), color = MaterialTheme.colorScheme.error)
+                    }
                     if (childrenState.childrenLoading) CircularProgressIndicator()
                     if (childrenState.childrenError !=
                         null
@@ -261,7 +289,7 @@ private fun DetailContent(
         }
         item(key = "user-actions") {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                TextButton(onClick = { onToggleUserData(true) }, enabled = !childrenState.updating) {
+                TextButton(onClick = { onToggleUserData(DetailAction.Favorite) }, enabled = !childrenState.updating) {
                     Text(
                         stringResource(
                             if (item.favorite) R.string.detail_remove_favorite else R.string.detail_add_favorite,
@@ -269,7 +297,7 @@ private fun DetailContent(
                     )
                 }
                 if (item.isPlayable) {
-                    TextButton(onClick = { onToggleUserData(false) }, enabled = !childrenState.updating) {
+                    TextButton(onClick = { onToggleUserData(DetailAction.Played) }, enabled = !childrenState.updating) {
                         Text(
                             stringResource(
                                 if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played,

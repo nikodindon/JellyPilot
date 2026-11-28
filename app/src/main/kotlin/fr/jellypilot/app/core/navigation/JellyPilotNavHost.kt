@@ -144,6 +144,7 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 
             composable<LibraryRoute> {
                 LibraryScreen(
+                    onPlayRandom = { item -> navController.navigateRandomItem(item) },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                 )
             }
@@ -179,6 +180,7 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                     onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
                     onPlayMusic = { itemId -> navController.navigate(MusicRoute(itemId)) },
+                    onPlayRandom = { item -> navController.navigateRandomItem(item) },
                 )
             }
 
@@ -197,6 +199,14 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+private fun NavHostController.navigateRandomItem(item: fr.jellypilot.app.domain.model.MediaItem) {
+    if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
+        navigate(MusicRoute(item.id, shuffle = true))
+    } else {
+        navigate(PlayerRoute(item.id))
     }
 }
 

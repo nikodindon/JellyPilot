@@ -227,4 +227,14 @@
     <string name="library_unplayed">Non vus</string>
     <string name="player_next_episode">Épisode suivant</string>
     <string name="player_next_countdown">%1$s démarre dans %2$d secondes.</string>
+    <string name="random_play">Lire au hasard</string>
+    <string name="random_loading">Sélection en cours…</string>
+    <string name="random_empty">Aucun contenu lisible ne correspond aux filtres.</string>
+    <string name="random_error">Sélection impossible. Réessayez.</string>
+    <string name="search_history">Recherches récentes</string>
+    <string name="search_clear_history">Effacer les recherches récentes</string>
+    <string name="saved_servers">Serveurs enregistrés</string>
+    <string name="saved_servers_note">Adresses et identifiants mémorisés. Le mot de passe est demandé pour se reconnecter.</string>
+    <string name="saved_server_forget">Oublier</string>
+    <string name="player_error_server">Le serveur ne parvient pas à fournir ce flux. Vérifiez le fichier et les réglages de transcodage Jellyfin.</string>
 </resources>

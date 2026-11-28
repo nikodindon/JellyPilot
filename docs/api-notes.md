@@ -39,6 +39,10 @@ Authorization: MediaBrowser Client="JellyPilot", Device="<Build.MODEL>", DeviceI
 
 ## Playback (v0.2)
 
+Random playback uses `GET /Items` with `ParentId`, `Recursive=true`, `IncludeItemTypes=Movie,Episode,Audio`,
+`SortBy=Random`, `StartIndex=0` and `Limit=1`. Library favorites/unplayed flags are applied to the playable items
+themselves. HTTP media errors are presented as server stream errors, separately from network connection errors.
+
 | Action | SDK call / URL | Notes |
 |---|---|---|
 | Prepare | `mediaInfoApi.getPostedPlaybackInfo(...)` | Sends a codec-aware `DeviceProfile`, resume ticks, and direct/transcode capabilities. |

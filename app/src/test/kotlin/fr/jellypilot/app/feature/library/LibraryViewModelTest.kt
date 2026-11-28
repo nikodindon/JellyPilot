@@ -29,7 +29,7 @@ class LibraryViewModelTest {
     fun `keeps filters when selecting another library`() =
         runTest {
             coEvery { getLibraries() } returns AppResult.Success(listOf(movies, shows))
-            val vm = LibraryViewModel(getLibraries, libraryRepository)
+            val vm = LibraryViewModel(getLibraries, libraryRepository, mockk())
             val options =
                 fr.jellypilot.app.domain.model.LibraryOptions(
                     sort = fr.jellypilot.app.domain.model.LibrarySort.Name,
@@ -48,7 +48,7 @@ class LibraryViewModelTest {
             every { libraryRepository.pagingSource(any()) } returns mockk(relaxed = true)
             coEvery { getLibraries() } returns AppResult.Success(listOf(shows, movies))
 
-            val viewModel = LibraryViewModel(getLibraries, libraryRepository)
+            val viewModel = LibraryViewModel(getLibraries, libraryRepository, mockk())
 
             val state = viewModel.state.value
             assertFalse(state.isLoadingLibraries)
@@ -62,7 +62,7 @@ class LibraryViewModelTest {
         runTest {
             every { libraryRepository.pagingSource(any()) } returns mockk(relaxed = true)
             coEvery { getLibraries() } returns AppResult.Success(listOf(movies, shows))
-            val viewModel = LibraryViewModel(getLibraries, libraryRepository)
+            val viewModel = LibraryViewModel(getLibraries, libraryRepository, mockk())
 
             viewModel.selectLibrary(shows)
 
@@ -74,7 +74,7 @@ class LibraryViewModelTest {
         runTest {
             coEvery { getLibraries() } returns AppResult.Failure(AppError.Network)
 
-            val viewModel = LibraryViewModel(getLibraries, libraryRepository)
+            val viewModel = LibraryViewModel(getLibraries, libraryRepository, mockk())
 
             assertEquals(emptyList<MediaLibrary>(), viewModel.state.value.libraries)
             assertEquals(AppError.Network, viewModel.state.value.error)

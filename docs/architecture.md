@@ -116,6 +116,18 @@ Library paging sources are recreated when sorting or favorite/unplayed filters c
 Favorite/watched mutations update detail state only after a successful server response and refresh the cached item.
 Cancellation exceptions propagate through API mapping; SDK timeouts are mapped to network errors.
 
+Random playback requests one playable item from `/Items` with recursive parent scope, movie/episode/audio types,
+`SortBy=Random`, and optional favorite/unplayed filters. It never samples only the currently loaded page. A series
+or season therefore resolves to an episode, and an album resolves to a track. Music starts at that track with its
+album queue shuffled; video plays the selected item (this is not a continuous shuffled video queue). Empty/error
+responses do not navigate. Library selection/filter changes invalidate a pending random result.
+
+Search history is recorded when a result is opened, capped at ten unique case-insensitive terms, and namespaced by
+server URL and user id. It is shown for an empty query and can be cleared. Saved servers contain only URL, server
+name and username in DataStore. Selecting one pre-fills the connection dialog but still requires authentication;
+no passwords or additional unencrypted tokens are stored. Forgetting a saved address does not disconnect the
+active session. Full encrypted multi-account session switching and LAN/Tailscale address aliasing remain pending.
+
 Video buffering times out after 60 seconds instead of leaving a spinner indefinitely. Episode playback looks up
 the next sibling episode and offers a cancellable 10-second countdown at completion. Crossing season boundaries
 and full automatic episode-chain device verification remain follow-up work.

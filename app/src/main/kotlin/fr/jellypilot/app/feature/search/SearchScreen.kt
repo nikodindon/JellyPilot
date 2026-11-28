@@ -34,6 +34,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
     Column(
         modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -63,6 +64,17 @@ fun SearchScreen(
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.query.isBlank()) item { Text(stringResource(R.string.search_prompt)) }
+            if (state.query.isBlank() && history.isNotEmpty()) {
+                item { Text(stringResource(R.string.search_history), style = MaterialTheme.typography.titleMedium) }
+                items(history, key = { "history-$it" }) { query ->
+                    TextButton(onClick = { viewModel.setQuery(query) }) { Text(query) }
+                }
+                item {
+                    TextButton(
+                        onClick = viewModel::clearHistory,
+                    ) { Text(stringResource(R.string.search_clear_history)) }
+                }
+            }
             if (state.error != null) item { ErrorState(error = state.error!!, onRetry = viewModel::search) }
             if (!state.loading && state.error == null) {
                 if (state.query.isNotBlank() && state.items.isEmpty()) {
@@ -70,7 +82,10 @@ fun SearchScreen(
                 }
             }
             items(state.items, key = { it.id }) { item ->
-                TextButton(onClick = { onOpenItem(item.id) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = {
+                    viewModel.rememberQuery()
+                    onOpenItem(item.id)
+                }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         Text(

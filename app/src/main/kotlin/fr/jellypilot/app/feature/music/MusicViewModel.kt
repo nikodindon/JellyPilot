@@ -33,6 +33,7 @@ class MusicViewModel
         private val sessions: SessionManager,
     ) : ViewModel() {
         private val itemId = requireNotNull(savedStateHandle.get<String>("itemId"))
+        private val shuffle = savedStateHandle.get<Boolean>("shuffle") ?: false
         private val _controller = MutableStateFlow<MediaController?>(null)
         val controller = _controller.asStateFlow()
         private val _error = MutableStateFlow(false)
@@ -56,6 +57,7 @@ class MusicViewModel
 
         private fun load(player: MediaController) {
             if (itemId.isBlank()) return
+            if (shuffle) player.shuffleModeEnabled = true
             viewModelScope.launch {
                 val result = repository.detail(itemId)
                 if (result !is AppResult.Success) {

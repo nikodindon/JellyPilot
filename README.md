@@ -371,7 +371,10 @@ adb logcat --pid=$(adb shell pidof -s fr.jellypilot.app)
   - Déjà disponibles : recherche paginée (films, séries, albums, morceaux), filtres par type, tri du catalogue
     (date, nom, année, note), favoris/non-vus, navigation saisons/épisodes et favoris/vu sur les fiches.
   - Connexion serveur/identifiants éditables avec validation ; épisode suivant dans la même saison avec compte à
-    rebours annulable. Historique de recherche, filtres avancés et multi-serveurs enregistrés restent à compléter.
+    rebours annulable. Historique de recherche effaçable et serveurs enregistrés (adresse/identifiant, reconnexion
+    requise) disponibles. Filtres avancés et bascule multi-comptes sans ressaisie restent à compléter.
+  - « Lire au hasard » dans les bibliothèques, séries, saisons et albums : sélection côté serveur parmi les films,
+    épisodes ou morceaux, y compris hors des pages chargées ; filtres favoris/non-vus respectés en bibliothèque.
 - [ ] **v0.4** — Musique + lecteur audio en arrière-plan, PiP, trickplay
   - Lecture MP3 directe, file d’album, mini-lecteur, arrière-plan/notification, aléatoire et répétition disponibles.
     PiP, trickplay et les fonctions musicales avancées restent à compléter.

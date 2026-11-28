@@ -32,6 +32,33 @@ class ProfileViewModel
                 initialValue = AppSettings(),
             )
 
+        val savedServers =
+            settings.savedServers.stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                emptyList(),
+            )
+
+        init {
+            viewModelScope.launch {
+                val current = settings.current()
+                if (current.serverUrl != null && current.userName != null) {
+                    settings.rememberServer(
+                        fr.jellypilot.app.core.datastore.SavedServer(
+                            current.serverUrl,
+                            current.serverName.orEmpty(),
+                            current.userName,
+                        ),
+                        onlyIfMissing = true,
+                    )
+                }
+            }
+        }
+
+        fun forgetServer(server: fr.jellypilot.app.core.datastore.SavedServer) {
+            viewModelScope.launch { settings.forgetServer(server) }
+        }
+
         private val _signedOut = MutableStateFlow(false)
         val signedOut: StateFlow<Boolean> = _signedOut.asStateFlow()
         private val _connection = MutableStateFlow("")

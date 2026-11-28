@@ -868,6 +868,7 @@ private fun PlayerPlaybackError(
             stringResource(
                 when (kind) {
                     PlayerErrorKind.Network -> R.string.player_error_network
+                    PlayerErrorKind.Server -> R.string.player_error_server
                     PlayerErrorKind.Codec -> R.string.player_error_codec
                     PlayerErrorKind.Unknown -> R.string.player_error_unknown
                 },

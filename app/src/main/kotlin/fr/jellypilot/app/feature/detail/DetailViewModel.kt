@@ -20,6 +20,8 @@ import javax.inject.Inject
 
 @Immutable
 data class DetailUiState(
+    val randomItem: MediaItem? = null,
+    val randomLoading: Boolean = false,
     val item: MediaItem? = null,
     val similar: List<MediaItem> = emptyList(),
     val isLoading: Boolean = true,
@@ -60,6 +62,21 @@ class DetailViewModel
         fun toggleFavorite() = updateItem(favorite = true)
 
         fun togglePlayed() = updateItem(favorite = false)
+
+        fun playRandom() {
+            if (_state.value.randomLoading) return
+            _state.update { it.copy(randomLoading = true, actionError = null) }
+            viewModelScope.launch {
+                when (val result = itemRepository.randomPlayable(itemId)) {
+                    is AppResult.Success -> _state.update { it.copy(randomItem = result.data, randomLoading = false) }
+                    is AppResult.Failure -> _state.update { it.copy(actionError = result.error, randomLoading = false) }
+                }
+            }
+        }
+
+        fun consumeRandom() {
+            _state.update { it.copy(randomItem = null) }
+        }
 
         private fun updateItem(favorite: Boolean) {
             val item = _state.value.item ?: return

@@ -12,7 +12,9 @@ import fr.jellypilot.app.domain.model.MediaKind
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -35,9 +37,20 @@ class SearchViewModel
     constructor(
         private val repository: ItemRepository,
         private val savedState: SavedStateHandle,
+        private val settings: fr.jellypilot.app.core.datastore.SettingsDataStore,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SearchUiState(query = savedState["query"] ?: ""))
         val state = _state.asStateFlow()
+        val history = settings.searchHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        fun rememberQuery() {
+            viewModelScope.launch { settings.rememberSearch(_state.value.query) }
+        }
+
+        fun clearHistory() {
+            viewModelScope.launch { settings.clearSearchHistory() }
+        }
+
         private var job: Job? = null
         private var generation = 0
 

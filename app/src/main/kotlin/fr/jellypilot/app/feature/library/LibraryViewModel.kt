@@ -29,6 +29,9 @@ import javax.inject.Inject
 
 @Immutable
 data class LibraryUiState(
+    val randomLoading: Boolean = false,
+    val randomError: AppError? = null,
+    val randomItem: MediaItem? = null,
     val isLoadingLibraries: Boolean = true,
     val libraries: List<MediaLibrary> = emptyList(),
     val selected: MediaLibrary? = null,
@@ -45,6 +48,7 @@ class LibraryViewModel
     constructor(
         private val getLibraries: GetLibrariesUseCase,
         private val libraryRepository: LibraryRepository,
+        private val itemRepository: fr.jellypilot.app.data.repository.ItemRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow(LibraryUiState())
         val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -83,6 +87,28 @@ class LibraryViewModel
         }
 
         fun retry() = loadLibraries()
+
+        fun playRandom() {
+            val current = _state.value
+            val library = current.selected ?: return
+            if (current.randomLoading) return
+            _state.update { it.copy(randomLoading = true, randomError = null, randomItem = null) }
+            viewModelScope.launch {
+                val result = itemRepository.randomPlayable(library.id, current.options)
+                if (_state.value.selected?.id != library.id || _state.value.options != current.options) {
+                    _state.update { it.copy(randomLoading = false) }
+                    return@launch
+                }
+                when (result) {
+                    is AppResult.Success -> _state.update { it.copy(randomLoading = false, randomItem = result.data) }
+                    is AppResult.Failure -> _state.update { it.copy(randomLoading = false, randomError = result.error) }
+                }
+            }
+        }
+
+        fun consumeRandom() {
+            _state.update { it.copy(randomItem = null) }
+        }
 
         fun setOptions(value: fr.jellypilot.app.domain.model.LibraryOptions) {
             options.value = value

@@ -68,7 +68,7 @@ data class PlayerSubtitleOption(
     val isSelected: Boolean,
 )
 
-enum class PlayerErrorKind { Network, Codec, Unknown }
+enum class PlayerErrorKind { Network, Server, Codec, Unknown }
 
 @Immutable
 data class PlayerUiState(
@@ -580,8 +580,8 @@ class PlayerViewModel
                         when (error.errorCode) {
                             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-                            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
                             -> PlayerErrorKind.Network
+                            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> PlayerErrorKind.Server
                             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                             PlaybackException.ERROR_CODE_DECODING_FAILED,
                             PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,

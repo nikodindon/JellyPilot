@@ -40,6 +40,39 @@ class ItemRepositoryImpl
         private val cachedItemDao: CachedItemDao,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : ItemRepository {
+        override suspend fun randomPlayable(
+            parentId: String,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
+        ): AppResult<MediaItem> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .itemsApi
+                            .getItems(
+                                userId = UUID.fromString(session.userId),
+                                parentId = UUID.fromString(parentId),
+                                recursive = true,
+                                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.AUDIO),
+                                sortBy = listOf(org.jellyfin.sdk.model.api.ItemSortBy.RANDOM),
+                                startIndex = 0,
+                                limit = 1,
+                                fields = rowFields,
+                                enableUserData = true,
+                                isFavorite = if (options.favoritesOnly) true else null,
+                                isPlayed = if (options.unplayedOnly) false else null,
+                            ).content
+                    val selected = response.items.firstOrNull()
+                    if (selected == null) {
+                        AppResult.Failure(fr.jellypilot.app.core.common.AppError.NotFound)
+                    } else {
+                        AppResult.Success(selected.toMediaItem(session.serverUrl))
+                    }
+                }
+            }
+
         override suspend fun setFavorite(
             itemId: String,
             favorite: Boolean,

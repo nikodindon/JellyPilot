@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +47,18 @@ import fr.jellypilot.app.core.designsystem.component.ShimmerBox
 @Composable
 fun LibraryScreen(
     onOpenDetail: (String) -> Unit,
+    onPlayRandom: (fr.jellypilot.app.domain.model.MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
+    LaunchedEffect(state.randomItem) {
+        state.randomItem?.let {
+            viewModel.consumeRandom()
+            onPlayRandom(it)
+        }
+    }
 
     Column(
         modifier =
@@ -113,6 +121,24 @@ fun LibraryScreen(
                     viewModel.setOptions(state.options.copy(unplayedOnly = !state.options.unplayedOnly))
                 }, label = { Text(stringResource(R.string.library_unplayed)) })
             }
+        }
+
+        TextButton(onClick = viewModel::playRandom, enabled = state.selected != null && !state.randomLoading) {
+            Text(stringResource(if (state.randomLoading) R.string.random_loading else R.string.random_play))
+        }
+        if (state.randomError != null) {
+            Text(
+                stringResource(
+                    if (state.randomError ==
+                        fr.jellypilot.app.core.common.AppError.NotFound
+                    ) {
+                        R.string.random_empty
+                    } else {
+                        R.string.random_error
+                    },
+                ),
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
         }
 
         when {

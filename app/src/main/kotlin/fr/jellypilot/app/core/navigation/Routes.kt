@@ -42,4 +42,5 @@ data class PlayerRoute(
 @Serializable
 data class MusicRoute(
     val itemId: String,
+    val shuffle: Boolean = false,
 )

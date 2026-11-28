@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,6 +41,7 @@ class SettingsDataStore
             val userId = stringPreferencesKey("user_id")
             val userName = stringPreferencesKey("user_name")
             val deviceId = stringPreferencesKey("device_id")
+            val savedServers = stringPreferencesKey("saved_servers")
         }
 
         val settings: Flow<AppSettings> =
@@ -62,6 +65,76 @@ class SettingsDataStore
                 }
 
         suspend fun current(): AppSettings = settings.first()
+
+        val savedServers: Flow<List<SavedServer>> =
+            context.dataStore.data.map { prefs ->
+                runCatching {
+                    Json.decodeFromString<List<SavedServer>>(
+                        prefs[Keys.savedServers] ?: "[]",
+                    )
+                }.getOrDefault(emptyList())
+            }
+
+        suspend fun rememberServer(
+            server: SavedServer,
+            onlyIfMissing: Boolean = false,
+        ) {
+            context.dataStore.edit { prefs ->
+                if (onlyIfMissing && prefs[Keys.savedServers] != null) return@edit
+                val previous =
+                    runCatching {
+                        Json.decodeFromString<List<SavedServer>>(prefs[Keys.savedServers] ?: "[]")
+                    }.getOrDefault(emptyList())
+                prefs[Keys.savedServers] =
+                    Json.encodeToString(
+                        listOf(server) + previous.filterNot { it.url == server.url && it.username == server.username },
+                    )
+            }
+        }
+
+        suspend fun forgetServer(server: SavedServer) {
+            context.dataStore.edit { prefs ->
+                val previous =
+                    runCatching {
+                        Json.decodeFromString<List<SavedServer>>(prefs[Keys.savedServers] ?: "[]")
+                    }.getOrDefault(emptyList())
+                prefs[Keys.savedServers] =
+                    Json.encodeToString(previous.filterNot { it.url == server.url && it.username == server.username })
+            }
+        }
+
+        val searchHistory: Flow<List<String>> =
+            context.dataStore.data.map { prefs ->
+                runCatching {
+                    Json.decodeFromString<List<String>>(
+                        prefs[historyKey(prefs)] ?: "[]",
+                    )
+                }.getOrDefault(emptyList())
+            }
+
+        suspend fun rememberSearch(query: String) {
+            if (query.isBlank()) return
+            context.dataStore.edit { prefs ->
+                val key = historyKey(prefs)
+                val previous =
+                    runCatching {
+                        Json.decodeFromString<List<String>>(
+                            prefs[key] ?: "[]",
+                        )
+                    }.getOrDefault(emptyList())
+                prefs[key] =
+                    Json.encodeToString(
+                        SearchHistory.remember(previous, query),
+                    )
+            }
+        }
+
+        suspend fun clearSearchHistory() {
+            context.dataStore.edit { it.remove(historyKey(it)) }
+        }
+
+        private fun historyKey(prefs: Preferences) =
+            stringPreferencesKey("search_history_${prefs[Keys.serverUrl]}_${prefs[Keys.userId]}")
 
         suspend fun setOnboardingDone(done: Boolean = true) {
             context.dataStore.edit { it[Keys.onboardingDone] = done }

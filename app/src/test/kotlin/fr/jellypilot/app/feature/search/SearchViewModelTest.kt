@@ -10,7 +10,9 @@ import fr.jellypilot.app.domain.model.MediaItem
 import fr.jellypilot.app.domain.model.MediaKind
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,6 +24,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(MainDispatcherExtension::class)
 class SearchViewModelTest {
     private val repository = mockk<ItemRepository>()
+    private val settings =
+        mockk<fr.jellypilot.app.core.datastore.SettingsDataStore> {
+            every { searchHistory } returns flowOf(emptyList())
+        }
     private val item = MediaItem("1", "Album", MediaKind.Album)
 
     @Test
@@ -29,7 +35,7 @@ class SearchViewModelTest {
         runTest {
             coEvery { repository.search("album", null, 0, any()) } returns
                 AppResult.Success(LibraryPage(listOf(item), 1))
-            val vm = SearchViewModel(repository, SavedStateHandle())
+            val vm = SearchViewModel(repository, SavedStateHandle(), settings)
             vm.setQuery("al")
             vm.setQuery("album")
             advanceUntilIdle()
@@ -50,7 +56,7 @@ class SearchViewModelTest {
                 AppResult.Success(LibraryPage(listOf(second), 2))
             coEvery { repository.search("album", MediaKind.Audio, 0, any()) } returns
                 AppResult.Success(LibraryPage(emptyList(), 0))
-            val vm = SearchViewModel(repository, SavedStateHandle())
+            val vm = SearchViewModel(repository, SavedStateHandle(), settings)
             vm.setQuery("album")
             advanceUntilIdle()
             vm.loadMore()
@@ -66,7 +72,7 @@ class SearchViewModelTest {
     fun `retries network errors`() =
         runTest {
             coEvery { repository.search(any(), any(), any(), any()) } returns AppResult.Failure(AppError.Network)
-            val vm = SearchViewModel(repository, SavedStateHandle())
+            val vm = SearchViewModel(repository, SavedStateHandle(), settings)
             vm.setQuery("album")
             advanceUntilIdle()
             assertEquals(AppError.Network, vm.state.value.error)

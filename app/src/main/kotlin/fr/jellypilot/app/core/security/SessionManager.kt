@@ -65,6 +65,13 @@ class SessionManager
                 settings.setServer(session.serverUrl, session.serverName, session.serverVersion)
                 settings.setUser(session.userId, session.userName)
                 tokenStore.saveToken(session.token)
+                settings.rememberServer(
+                    fr.jellypilot.app.core.datastore.SavedServer(
+                        session.serverUrl,
+                        session.serverName,
+                        session.userName,
+                    ),
+                )
                 _session.value = session
             }
 
