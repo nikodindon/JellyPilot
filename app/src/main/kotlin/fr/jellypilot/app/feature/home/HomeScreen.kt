@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,20 +55,18 @@ import fr.jellypilot.app.core.util.episodeLabel
 import fr.jellypilot.app.core.util.mediaKindLabel
 import fr.jellypilot.app.core.util.mediaMetaLine
 import fr.jellypilot.app.domain.model.MediaItem
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenDetail: (String) -> Unit,
+    onPlay: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val soonMessage = stringResource(R.string.detail_play_soon)
     val errorMessage = stringResource(R.string.home_error_body)
     val greetingHidden by remember {
         derivedStateOf {
@@ -147,7 +144,7 @@ fun HomeScreen(
                                             },
                                         ),
                                     onPrimaryAction = {
-                                        scope.launch { snackbarHostState.showSnackbar(soonMessage) }
+                                        if (hero.isPlayable) onPlay(hero.id) else onOpenDetail(hero.id)
                                     },
                                     badge = mediaKindLabel(hero.kind),
                                     progress = hero.progress,

@@ -1,6 +1,6 @@
 # Architecture
 
-JellyPilot v0.1 is a single-module Android application (`:app`) written in Kotlin with Jetpack Compose and
+JellyPilot v0.2 is a single-module Android application (`:app`) written in Kotlin with Jetpack Compose and
 Material 3. The package layout mirrors the target architecture described in the README so that Gradle modules can
 be split later without moving code.
 
@@ -34,6 +34,7 @@ directly.
 | `core/util` | duration/progress formatting and shared media labels |
 | `data/model` | Jellyfin SDK DTO → domain mapping |
 | `data/repository` | Auth, library, item and server repositories; all SDK calls run on `Dispatchers.IO` |
+| `data/repository` | Playback preparation (`/Items/{id}/PlaybackInfo`), status reporting, and watched marking |
 | `data/paging` | Paging 3 source over `/Items` |
 | `domain/usecase` | `ValidateServer`, `SignIn`, `GetLibraries`, `GetHomeRows`, `GetItemDetail` |
 | `feature/*` | Onboarding, add-server, login, home, library, detail, search placeholder, pilot placeholder, profile |
@@ -49,6 +50,9 @@ Home loads Resume, Next Up and Latest concurrently with `async`; each row is opt
 does not blank the whole page. Library items use Paging 3 (`LibraryPagingSource`) and survive configuration changes.
 Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
 `/UserLibrary/Items/{id}` and similar items.
+
+The player asks Jellyfin for a `PlaybackInfo` plan, prefers direct play/remux, uses HLS when necessary, and retries
+with HLS after a direct-source decoder or source error. Playback progress is reported asynchronously.
 
 ## Navigation
 

@@ -102,13 +102,35 @@
     <string name="detail_cast">Casting</string>
     <string name="detail_similar">Similaires</string>
     <string name="detail_no_overview">Pas encore de synopsis.</string>
-    <string name="detail_play_soon">Le lecteur arrive dans la prochaine version.</string>
     <string name="rating_value">★ %1$s</string>
     <string name="detail_type_movie">Film</string>
     <string name="detail_type_series">Série</string>
     <string name="detail_type_episode">Épisode</string>
     <string name="detail_type_other">Média</string>
     <string name="detail_episode_number">S%1$02d E%2$02d</string>
+
+    <!-- Lecteur -->
+    <string name="player_loading">Chargement du flux…</string>
+    <string name="player_play">Lecture</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_replay">Relire</string>
+    <string name="player_rewind">Reculer de 10 secondes</string>
+    <string name="player_forward">Avancer de 10 secondes</string>
+    <string name="player_audio">Piste audio</string>
+    <string name="player_subtitles">Sous-titres</string>
+    <string name="player_audio_title">Piste audio</string>
+    <string name="player_subtitles_title">Sous-titres</string>
+    <string name="player_speed_title">Vitesse de lecture</string>
+    <string name="player_subtitles_off">Désactivés</string>
+    <string name="player_track_none">Aucune piste disponible.</string>
+    <string name="player_selected">Sélectionné</string>
+    <string name="player_seek_seconds">%1$d s</string>
+    <string name="player_mode_direct">Direct</string>
+    <string name="player_mode_transcode">Transcodage</string>
+    <string name="player_error_title">Lecture impossible</string>
+    <string name="player_error_network">Le serveur est injoignable. Vérifiez votre connexion puis réessayez.</string>
+    <string name="player_error_codec">Ce fichier utilise un codec non pris en charge, même après transcodage.</string>
+    <string name="player_error_unknown">La lecture n\'a pas pu démarrer. Réessayez.</string>
 
     <!-- Recherche -->
     <string name="search_hint">Rechercher un film, une série…</string>

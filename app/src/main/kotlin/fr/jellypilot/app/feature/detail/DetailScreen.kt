@@ -32,16 +32,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,33 +62,21 @@ import fr.jellypilot.app.core.util.mediaKindLabel
 import fr.jellypilot.app.core.util.mediaMetaLine
 import fr.jellypilot.app.domain.model.MediaItem
 import fr.jellypilot.app.domain.model.MediaPerson
-import kotlinx.coroutines.launch
 
 @Composable
 fun DetailScreen(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
+    onPlay: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val soonMessage = stringResource(R.string.detail_play_soon)
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier =
-                    Modifier
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        },
     ) { padding ->
         Box(
             modifier =
@@ -126,7 +110,7 @@ fun DetailScreen(
                         similar = state.similar,
                         onBack = onBack,
                         onOpenDetail = onOpenDetail,
-                        onPlay = { scope.launch { snackbarHostState.showSnackbar(soonMessage) } },
+                        onPlay = { onPlay(item.id) },
                     )
             }
         }
@@ -153,29 +137,31 @@ private fun DetailContent(
         item(key = "header") {
             DetailHeader(item = item, onBack = onBack)
         }
-        item(key = "actions") {
-            Button(
-                onClick = onPlay,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 18.dp)
-                        .height(52.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text =
-                        stringResource(
-                            if ((item.progress ?: 0f) > 0f) R.string.action_resume else R.string.action_play,
-                        ),
-                    style = MaterialTheme.typography.titleSmall,
-                )
+        if (item.isPlayable) {
+            item(key = "actions") {
+                Button(
+                    onClick = onPlay,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 18.dp)
+                            .height(52.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text =
+                            stringResource(
+                                if ((item.progress ?: 0f) > 0f) R.string.action_resume else R.string.action_play,
+                            ),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
             }
         }
         item(key = "genres") {

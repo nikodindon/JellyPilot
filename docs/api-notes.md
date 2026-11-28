@@ -37,6 +37,21 @@ Authorization: MediaBrowser Client="JellyPilot", Device="<Build.MODEL>", DeviceI
 | Similar items | `libraryApi.getSimilarItems(...)` | `GET /Items/{id}/Similar` |
 | Images | Generated URLs consumed by Coil | `GET /Items/{id}/Images/{type}?tag=…&maxWidth=…` |
 
+## Playback (v0.2)
+
+| Action | SDK call / URL | Notes |
+|---|---|---|
+| Prepare | `mediaInfoApi.getPostedPlaybackInfo(...)` | Sends a codec-aware `DeviceProfile`, resume ticks, and direct/transcode capabilities. |
+| Direct source | `GET /Videos/{id}/stream?static=true&mediaSourceId=…&PlaySessionId=…` | Played as a progressive source; if the source/decoder fails, retry once using HLS. |
+| HLS fallback | Server `TranscodingUrl`, otherwise `GET /Videos/{id}/master.m3u8` | Explicit H.264/AAC HLS profile; Media3 HLS module is required. |
+| External text subtitle | `GET /Videos/{id}/{mediaSourceId}/Subtitles/{index}/Stream.srt` | SRT/ASS/SSA/VTT text streams are merged with the media source; image subtitles are excluded in v0.2. |
+| Start/progress/stop | `playStateApi.onPlaybackStart/onPlaybackProgress/onPlaybackStopped` | Progress is sent periodically and on pause, seek, or leaving the player. |
+| Watched | `playStateApi.markPlayedItem(...)` | Marked when playback reaches approximately 90% of runtime. |
+
+Media HTTP requests carry the normal MediaBrowser `Authorization` header, never a token in the URL. Media3 1.8 needs
+`ExternalSubtitleRenderersFactory` to enable legacy SRT/ASS text decoding. Codec presence from `MediaCodecList` does
+not guarantee support for every profile/bit depth; a direct-play decoder error therefore triggers the HLS fallback.
+
 Pagination always uses `startIndex`/`limit` and `enableTotalRecordCount`. Rows request only the fields they render
 (`Overview`, `Genres`, `People`, `PrimaryImageAspectRatio`), with user data and primary/backdrop images enabled.
 Library grids are sorted by `DateCreated` descending and filtered to movies or series based on the library type.

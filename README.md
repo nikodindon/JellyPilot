@@ -366,7 +366,7 @@ adb logcat --pid=$(adb shell pidof -s fr.jellypilot.app)
 ## 15. Roadmap
 
 - [x] **v0.1** — Squelette, design system, connexion serveur + login, accueil, bibliothèques, fiche détail
-- [ ] **v0.2** — Lecteur vidéo (direct play + transcodage), sous-titres/audio, reprise, rapport de lecture
+- [x] **v0.2** — Lecteur vidéo (direct play + transcodage de repli), sous-titres/audio, reprise, rapport de lecture
 - [ ] **v0.3** — Recherche, filtres/tri, séries complètes, favoris/vu, paramètres, onboarding
 - [ ] **v0.4** — Musique + lecteur audio en arrière-plan, PiP, trickplay
 - [ ] **v0.5** — Téléchargements hors-ligne

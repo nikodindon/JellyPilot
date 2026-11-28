@@ -102,13 +102,35 @@
     <string name="detail_cast">Cast</string>
     <string name="detail_similar">Similar</string>
     <string name="detail_no_overview">No overview yet.</string>
-    <string name="detail_play_soon">The player is coming in the next release.</string>
     <string name="rating_value">★ %1$s</string>
     <string name="detail_type_movie">Movie</string>
     <string name="detail_type_series">Series</string>
     <string name="detail_type_episode">Episode</string>
     <string name="detail_type_other">Media</string>
     <string name="detail_episode_number">S%1$02d E%2$02d</string>
+
+    <!-- Player -->
+    <string name="player_loading">Loading stream…</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_replay">Replay</string>
+    <string name="player_rewind">Rewind 10 seconds</string>
+    <string name="player_forward">Forward 10 seconds</string>
+    <string name="player_audio">Audio track</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_audio_title">Audio track</string>
+    <string name="player_subtitles_title">Subtitles</string>
+    <string name="player_speed_title">Playback speed</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_track_none">No track available.</string>
+    <string name="player_selected">Selected</string>
+    <string name="player_seek_seconds">%1$d s</string>
+    <string name="player_mode_direct">Direct</string>
+    <string name="player_mode_transcode">Transcode</string>
+    <string name="player_error_title">Playback failed</string>
+    <string name="player_error_network">The server is unreachable. Check your connection and try again.</string>
+    <string name="player_error_codec">This file uses a codec that is not supported, even after transcoding.</string>
+    <string name="player_error_unknown">Playback could not start. Please try again.</string>
 
     <!-- Search -->
     <string name="search_hint">Search movies, series…</string>

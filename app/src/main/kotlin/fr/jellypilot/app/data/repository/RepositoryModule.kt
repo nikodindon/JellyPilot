@@ -20,4 +20,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindItemRepository(impl: ItemRepositoryImpl): ItemRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPlaybackRepository(impl: PlaybackRepositoryImpl): PlaybackRepository
 }

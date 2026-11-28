@@ -33,3 +33,8 @@ data object ProfileRoute
 data class DetailRoute(
     val itemId: String,
 )
+
+@Serializable
+data class PlayerRoute(
+    val itemId: String,
+)

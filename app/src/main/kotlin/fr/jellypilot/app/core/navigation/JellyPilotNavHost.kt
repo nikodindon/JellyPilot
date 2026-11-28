@@ -1,8 +1,5 @@
 package fr.jellypilot.app.core.navigation
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -24,6 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import fr.jellypilot.app.core.util.findActivity
 import fr.jellypilot.app.feature.auth.LoginScreen
 import fr.jellypilot.app.feature.detail.DetailScreen
 import fr.jellypilot.app.feature.home.HomeScreen
@@ -32,6 +30,7 @@ import fr.jellypilot.app.feature.onboarding.OnboardingScreen
 import fr.jellypilot.app.feature.onboarding.SplashScreen
 import fr.jellypilot.app.feature.onboarding.StartDestination
 import fr.jellypilot.app.feature.pilot.PilotScreen
+import fr.jellypilot.app.feature.player.PlayerScreen
 import fr.jellypilot.app.feature.search.SearchScreen
 import fr.jellypilot.app.feature.server.AddServerScreen
 import fr.jellypilot.app.feature.settings.ProfileScreen
@@ -129,6 +128,7 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
             composable<HomeRoute> {
                 HomeScreen(
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
+                    onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
                 )
             }
 
@@ -162,7 +162,12 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                 DetailScreen(
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
+                    onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
                 )
+            }
+
+            composable<PlayerRoute> {
+                PlayerScreen(onBack = { navController.popBackStack() })
             }
         }
     }
@@ -175,10 +180,3 @@ private fun NavHostController.navigateToTab(route: Any) {
         restoreState = true
     }
 }
-
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }

@@ -1,0 +1,875 @@
+package fr.jellypilot.app.feature.player
+
+import android.util.TypedValue
+import android.view.LayoutInflater
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
+import fr.jellypilot.app.R
+import fr.jellypilot.app.core.common.AppError
+import fr.jellypilot.app.core.util.findActivity
+import fr.jellypilot.app.core.util.formatPlaybackTime
+import fr.jellypilot.app.core.util.playbackSpeedLabel
+import fr.jellypilot.app.domain.model.PlaybackMode
+import fr.jellypilot.app.domain.model.PlaybackPlan
+import kotlinx.coroutines.delay
+
+private enum class PlayerSheet { Audio, Subtitles, Speed }
+
+private data class SeekFeedback(
+    val deltaMs: Long,
+    val nonce: Long = System.nanoTime(),
+)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+fun PlayerScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    var activeSheet by remember { mutableStateOf<PlayerSheet?>(null) }
+    var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
+    var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+
+    fun leave() {
+        viewModel.finish()
+        onBack()
+    }
+
+    BackHandler { leave() }
+
+    DisposableEffect(activity, view) {
+        val controller = activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        controller?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    DisposableEffect(view) {
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = previous }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) viewModel.onHostStop()
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.isPlaying, controlsVisible, activeSheet) {
+        if (controlsVisible && state.isPlaying && activeSheet == null) {
+            delay(CONTROLS_TIMEOUT_MS)
+            if (state.isPlaying && activeSheet == null) controlsVisible = false
+        }
+    }
+
+    LaunchedEffect(state.isPlaying, state.isEnded) {
+        if (!state.isPlaying) controlsVisible = true
+    }
+
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback != null) {
+            delay(650)
+            seekFeedback = null
+        }
+    }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(Color.Black),
+    ) {
+        val plan = state.plan
+        if (plan != null) {
+            PlayerSurface(viewModel = viewModel)
+            if (!controlsVisible) {
+                PlayerTapLayer(
+                    onTap = { controlsVisible = true },
+                    onDoubleTap = { deltaMs ->
+                        viewModel.skipBy(deltaMs)
+                        seekFeedback = SeekFeedback(deltaMs)
+                        controlsVisible = true
+                    },
+                )
+            }
+        }
+
+        when {
+            state.error != null ->
+                PlayerPlanError(
+                    error = state.error!!,
+                    onRetry = viewModel::retry,
+                    onBack = ::leave,
+                )
+            state.playerError != null ->
+                PlayerPlaybackError(
+                    kind = state.playerError!!,
+                    onRetry = viewModel::retry,
+                    onBack = ::leave,
+                )
+            else -> {
+                if (state.isLoading || state.isBuffering) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .align(Alignment.Center)
+                                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 22.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        if (state.isLoading) {
+                            Text(
+                                text = stringResource(R.string.player_loading),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = controlsVisible && plan != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    PlayerControls(
+                        state = state,
+                        scrubPositionMs = scrubPositionMs,
+                        onScrub = { scrubPositionMs = it },
+                        onScrubFinished = {
+                            scrubPositionMs?.let(viewModel::seekTo)
+                            scrubPositionMs = null
+                        },
+                        onBack = ::leave,
+                        onTogglePlayPause = {
+                            viewModel.togglePlayPause()
+                            controlsVisible = true
+                        },
+                        onSkip = viewModel::skipBy,
+                        onOpenSheet = { activeSheet = it },
+                        onTapBackground = { controlsVisible = false },
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = seekFeedback != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    SeekFeedbackPill(deltaMs = seekFeedback?.deltaMs ?: 0L)
+                }
+            }
+        }
+    }
+
+    if (activeSheet != null) {
+        PlayerOptionsSheet(
+            sheet = activeSheet!!,
+            state = state,
+            onDismiss = { activeSheet = null },
+            onSelectAudio = {
+                viewModel.selectAudio(it)
+                activeSheet = null
+                controlsVisible = true
+            },
+            onSelectSubtitle = {
+                viewModel.selectSubtitle(it)
+                activeSheet = null
+                controlsVisible = true
+            },
+            onDisableSubtitles = {
+                viewModel.disableSubtitles()
+                activeSheet = null
+                controlsVisible = true
+            },
+            onSelectSpeed = {
+                viewModel.setPlaybackSpeed(it)
+                activeSheet = null
+                controlsVisible = true
+            },
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun PlayerSurface(viewModel: PlayerViewModel) {
+    AndroidView(
+        factory = { context ->
+            (LayoutInflater.from(context).inflate(R.layout.view_player, null, false) as PlayerView).apply {
+                useController = false
+                keepScreenOn = true
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                subtitleView?.setStyle(
+                    CaptionStyleCompat(
+                        android.graphics.Color.WHITE,
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                        android.graphics.Color.BLACK,
+                        null,
+                    ),
+                )
+                subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            }
+        },
+        update = { playerView ->
+            if (playerView.player !== viewModel.mediaPlayer) {
+                playerView.player = viewModel.mediaPlayer
+            }
+        },
+        onRelease = { it.player = null },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun PlayerTapLayer(
+    onTap: () -> Unit,
+    onDoubleTap: (Long) -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { onTap() },
+                        onDoubleTap = { position ->
+                            val width = size.width.toFloat()
+                            when {
+                                position.x < width * 0.4f -> onDoubleTap(-SEEK_STEP_MS)
+                                position.x > width * 0.6f -> onDoubleTap(SEEK_STEP_MS)
+                                else -> onTap()
+                            }
+                        },
+                    )
+                },
+    )
+}
+
+@Composable
+private fun PlayerControls(
+    state: PlayerUiState,
+    scrubPositionMs: Long?,
+    onScrub: (Long) -> Unit,
+    onScrubFinished: () -> Unit,
+    onBack: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkip: (Long) -> Unit,
+    onOpenSheet: (PlayerSheet) -> Unit,
+    onTapBackground: () -> Unit,
+) {
+    val plan = state.plan ?: return
+    val position = scrubPositionMs ?: state.positionMs
+    val duration = state.durationMs.coerceAtLeast(0L)
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.2f))
+                .pointerInput(Unit) {
+                    detectTapGestures { onTapBackground() }
+                },
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent),
+                        ),
+                    ),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f)),
+                        ),
+                    ),
+        )
+        PlayerTopBar(
+            plan = plan,
+            mode = state.mode,
+            onBack = onBack,
+        )
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Slider(
+                value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                onValueChange = { onScrub(it.toLong()) },
+                onValueChangeFinished = onScrubFinished,
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                colors =
+                    SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                PlayerTimeText(text = formatPlaybackTime(position))
+                PlayerTimeText(text = playlistRemaining(position, duration))
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayerToolButton(
+                    icon = Icons.Rounded.Audiotrack,
+                    contentDescription = stringResource(R.string.player_audio),
+                    onClick = { onOpenSheet(PlayerSheet.Audio) },
+                )
+                PlayerToolButton(
+                    icon = Icons.Rounded.Replay10,
+                    contentDescription = stringResource(R.string.player_rewind),
+                    onClick = { onSkip(-SEEK_STEP_MS) },
+                )
+                FilledIconButton(
+                    onClick = onTogglePlayPause,
+                    modifier = Modifier.size(64.dp),
+                    colors =
+                        androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Color.White,
+                            contentColor = Color.Black,
+                        ),
+                ) {
+                    Icon(
+                        imageVector =
+                            when {
+                                state.isEnded -> Icons.Rounded.Replay
+                                state.isPlaying -> Icons.Rounded.Pause
+                                else -> Icons.Rounded.PlayArrow
+                            },
+                        contentDescription =
+                            stringResource(
+                                when {
+                                    state.isEnded -> R.string.player_replay
+                                    state.isPlaying -> R.string.player_pause
+                                    else -> R.string.player_play
+                                },
+                            ),
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+                PlayerToolButton(
+                    icon = Icons.Rounded.Forward10,
+                    contentDescription = stringResource(R.string.player_forward),
+                    onClick = { onSkip(SEEK_STEP_MS) },
+                )
+                PlayerToolButton(
+                    icon = Icons.Rounded.Subtitles,
+                    contentDescription = stringResource(R.string.player_subtitles),
+                    onClick = { onOpenSheet(PlayerSheet.Subtitles) },
+                )
+                TextButton(onClick = { onOpenSheet(PlayerSheet.Speed) }) {
+                    Text(
+                        text = playbackSpeedLabel(state.playbackSpeed),
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerTopBar(
+    plan: PlaybackPlan,
+    mode: PlaybackMode?,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.cd_back),
+                tint = Color.White,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = plan.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val episode =
+                if (plan.seasonNumber != null && plan.episodeNumber != null) {
+                    stringResource(
+                        R.string.detail_episode_number,
+                        plan.seasonNumber,
+                        plan.episodeNumber,
+                    )
+                } else {
+                    null
+                }
+            val subtitle = listOfNotNull(plan.seriesName, episode).joinToString("  ·  ")
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (mode != null) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color.Black.copy(alpha = 0.42f),
+                contentColor = Color.White,
+            ) {
+                Text(
+                    text =
+                        stringResource(
+                            if (mode == PlaybackMode.Transcode) {
+                                R.string.player_mode_transcode
+                            } else {
+                                R.string.player_mode_direct
+                            },
+                        ),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerToolButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+        )
+    }
+}
+
+@Composable
+private fun PlayerTimeText(text: String) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = 0.82f),
+        style = MaterialTheme.typography.labelSmall,
+    )
+}
+
+private fun playlistRemaining(
+    positionMs: Long,
+    durationMs: Long,
+): String {
+    val remaining = (durationMs - positionMs).coerceAtLeast(0L)
+    return "-${formatPlaybackTime(remaining)}"
+}
+
+@Composable
+private fun SeekFeedbackPill(deltaMs: Long) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Black.copy(alpha = 0.62f),
+        contentColor = Color.White,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = if (deltaMs < 0) Icons.Rounded.Replay10 else Icons.Rounded.Forward10,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text =
+                    stringResource(
+                        R.string.player_seek_seconds,
+                        kotlin.math.abs(deltaMs) / 1_000L,
+                    ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerOptionsSheet(
+    sheet: PlayerSheet,
+    state: PlayerUiState,
+    onDismiss: () -> Unit,
+    onSelectAudio: (PlayerAudioOption) -> Unit,
+    onSelectSubtitle: (PlayerSubtitleOption) -> Unit,
+    onDisableSubtitles: () -> Unit,
+    onSelectSpeed: (Float) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        when (sheet) {
+                            PlayerSheet.Audio -> R.string.player_audio_title
+                            PlayerSheet.Subtitles -> R.string.player_subtitles_title
+                            PlayerSheet.Speed -> R.string.player_speed_title
+                        },
+                    ),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+            )
+            when (sheet) {
+                PlayerSheet.Audio ->
+                    if (state.audioTracks.isEmpty()) {
+                        SheetEmptyText()
+                    } else {
+                        state.audioTracks.forEach { option ->
+                            OptionRow(
+                                label = option.label,
+                                detail = option.language?.uppercase(),
+                                selected = option.isSelected,
+                                onClick = { onSelectAudio(option) },
+                            )
+                        }
+                    }
+                PlayerSheet.Subtitles -> {
+                    OptionRow(
+                        label = stringResource(R.string.player_subtitles_off),
+                        detail = null,
+                        selected = state.selectedSubtitleId == null,
+                        onClick = onDisableSubtitles,
+                    )
+                    if (state.subtitleTracks.isEmpty()) {
+                        SheetEmptyText()
+                    } else {
+                        state.subtitleTracks.forEach { option ->
+                            OptionRow(
+                                label = option.label,
+                                detail = option.language?.uppercase(),
+                                selected = option.isSelected,
+                                onClick = { onSelectSubtitle(option) },
+                            )
+                        }
+                    }
+                }
+                PlayerSheet.Speed ->
+                    SPEED_OPTIONS.forEach { speed ->
+                        OptionRow(
+                            label = playbackSpeedLabel(speed),
+                            detail = null,
+                            selected = state.playbackSpeed == speed,
+                            onClick = { onSelectSpeed(speed) },
+                        )
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetEmptyText() {
+    Text(
+        text = stringResource(R.string.player_track_none),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+    )
+}
+
+@Composable
+private fun OptionRow(
+    label: String,
+    detail: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = stringResource(R.string.player_selected),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerPlanError(
+    error: AppError,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    PlayerErrorScaffold(
+        title =
+            stringResource(
+                when (error) {
+                    AppError.Network -> R.string.error_network_title
+                    AppError.Unauthorized -> R.string.error_unauthorized_title
+                    AppError.NotFound -> R.string.error_not_found_title
+                    else -> R.string.error_unknown_title
+                },
+            ),
+        body =
+            stringResource(
+                when (error) {
+                    AppError.Network -> R.string.player_error_network
+                    AppError.Unauthorized -> R.string.error_unauthorized_body
+                    AppError.NotFound -> R.string.error_not_found_body
+                    else -> R.string.player_error_unknown
+                },
+            ),
+        onRetry = onRetry,
+        onBack = onBack,
+    )
+}
+
+@Composable
+private fun PlayerPlaybackError(
+    kind: PlayerErrorKind,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    PlayerErrorScaffold(
+        title = stringResource(R.string.player_error_title),
+        body =
+            stringResource(
+                when (kind) {
+                    PlayerErrorKind.Network -> R.string.player_error_network
+                    PlayerErrorKind.Codec -> R.string.player_error_codec
+                    PlayerErrorKind.Unknown -> R.string.player_error_unknown
+                },
+            ),
+        onRetry = onRetry,
+        onBack = onBack,
+    )
+}
+
+@Composable
+private fun PlayerErrorScaffold(
+    title: String,
+    body: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.88f))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.WarningAmber,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(44.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = title,
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = body,
+            color = Color.White.copy(alpha = 0.72f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onRetry) {
+            Text(stringResource(R.string.action_retry))
+        }
+        TextButton(onClick = onBack) {
+            Text(
+                text = stringResource(R.string.cd_back),
+                color = Color.White,
+            )
+        }
+    }
+}
+
+private const val CONTROLS_TIMEOUT_MS = 4_000L
+private const val SEEK_STEP_MS = 10_000L
+private val SPEED_OPTIONS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

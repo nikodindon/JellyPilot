@@ -1,6 +1,6 @@
 # Development environment
 
-This file records the local setup used to build and verify JellyPilot v0.1. It contains **no secrets**.
+This file records the local setup used to build and verify JellyPilot v0.2. It contains **no secrets**.
 
 ## Workstation
 
@@ -16,6 +16,10 @@ This file records the local setup used to build and verify JellyPilot v0.1. It c
 
 - Realme phone, model **RMX3834**, Android 15 / API 35, 720×1600, 320 dpi.
 - Connected over USB (`adb devices`); debug build installed as `fr.jellypilot.app`.
+- Playback smoke test: `#Iamhere` on `/data/movies5` successfully played via HLS with resume and external SRT
+  subtitles. Tested play/pause, subtitle/audio selection, and playback speed sheet on device.
+- Direct-play fallback is not yet fully device-verified: available HEVC 10-bit test content exceeds this handset's
+  decoder capabilities, while supported H.264 test files reside on missing server paths.
 - Logcat: `adb logcat -d --pid=$(adb shell pidof fr.jellypilot.app)`.
 
 ## Local credentials
