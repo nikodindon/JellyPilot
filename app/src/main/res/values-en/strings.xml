@@ -184,4 +184,26 @@
     <string name="cd_back">Back</string>
     <string name="duration_hm">%1$dh %2$02dm</string>
     <string name="duration_m">%1$d min</string>
+    <string name="connection_edit">Edit connection</string>
+    <string name="connection_url">Server URL</string>
+    <string name="connection_username">Username</string>
+    <string name="connection_password">Password</string>
+    <string name="connection_note">Sign in before saving. Your password will not be stored.</string>
+    <string name="connection_http">Unencrypted HTTP: use only a trusted private network.</string>
+    <string name="connection_error">Connection failed. Check the server and credentials.</string>
+    <string name="connection_loading">Connecting…</string>
+    <string name="connection_save">Save and sign in</string>
+    <string name="series_season">Season</string>
+    <string name="series_seasons">Seasons</string>
+    <string name="series_episodes">Episodes</string>
+    <string name="series_empty">No seasons or episodes available.</string>
+    <string name="music_album">Album</string>
+    <string name="music_track">Track</string>
+    <string name="music_tracks">Tracks</string>
+    <string name="music_player">Music player</string>
+    <string name="music_error">Unable to play music. Check the connection and audio format.</string>
+    <string name="music_previous">Previous</string>
+    <string name="music_next">Next</string>
+    <string name="music_stop">Stop</string>
+    <string name="music_queue">Play queue</string>
 </resources>

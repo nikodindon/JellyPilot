@@ -38,3 +38,8 @@ data class DetailRoute(
 data class PlayerRoute(
     val itemId: String,
 )
+
+@Serializable
+data class MusicRoute(
+    val itemId: String,
+)

@@ -27,6 +27,8 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val CHILDREN_PAGE_SIZE = 100
+
 @Singleton
 class ItemRepositoryImpl
     @Inject
@@ -40,6 +42,40 @@ class ItemRepositoryImpl
             Json {
                 ignoreUnknownKeys = true
                 encodeDefaults = true
+            }
+
+        override suspend fun children(parentId: String): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val api = client.api(session.serverUrl, session.token)
+                    val items = mutableListOf<MediaItem>()
+                    val pageSize = CHILDREN_PAGE_SIZE
+                    var start = 0
+                    do {
+                        val page =
+                            api.itemsApi
+                                .getItems(
+                                    userId = UUID.fromString(session.userId),
+                                    parentId = UUID.fromString(parentId),
+                                    recursive = false,
+                                    startIndex = start,
+                                    limit = pageSize,
+                                    fields = rowFields,
+                                    enableUserData = true,
+                                ).content.items
+                        items.addAll(page.map { it.toMediaItem(session.serverUrl) })
+                        start += page.size
+                    } while (page.size == pageSize)
+                    AppResult.Success(
+                        items.sortedWith(
+                            compareBy({ it.parentIndexNumber ?: 0 }, {
+                                it.indexNumber
+                                    ?: Int.MAX_VALUE
+                            }, { it.name }),
+                        ),
+                    )
+                }
             }
 
         private val rowFields =

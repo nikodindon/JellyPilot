@@ -517,6 +517,9 @@ class PlayerViewModel
             }
 
         init {
+            context.stopService(
+                android.content.Intent(context, fr.jellypilot.app.feature.music.MusicService::class.java),
+            )
             player.addListener(playerListener)
             player.playWhenReady = true
             startTicker()

@@ -25,12 +25,30 @@ class DetailViewModelTest {
     private val similar = MediaItem(id = "similar", name = "Arrival", kind = MediaKind.Movie)
 
     @Test
+    fun `loads seasons and retries failed children request`() =
+        runTest {
+            val repository = mockk<fr.jellypilot.app.data.repository.ItemRepository>()
+            val series = item.copy(kind = MediaKind.Series)
+            val season = item.copy(id = "season", kind = MediaKind.Season)
+            every { getItemDetail.cached(ITEM_ID) } returns flowOf(null)
+            coEvery { getItemDetail(ITEM_ID) } returns AppResult.Success(ItemDetail(series, emptyList()))
+            coEvery { repository.children(ITEM_ID) } returns AppResult.Failure(AppError.Network)
+            val viewModel = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail, repository)
+            assertEquals(AppError.Network, viewModel.state.value.childrenError)
+            coEvery { repository.children(ITEM_ID) } returns AppResult.Success(listOf(season))
+            viewModel.loadChildren()
+            assertEquals(listOf(season), viewModel.state.value.children)
+            assertEquals(null, viewModel.state.value.childrenError)
+            assertFalse(viewModel.state.value.childrenLoading)
+        }
+
+    @Test
     fun `loads detail and similar items`() =
         runTest {
             every { getItemDetail.cached(ITEM_ID) } returns flowOf(null)
             coEvery { getItemDetail(ITEM_ID) } returns AppResult.Success(ItemDetail(item, listOf(similar)))
 
-            val viewModel = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail)
+            val viewModel = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail, mockk())
 
             val state = viewModel.state.value
             assertFalse(state.isLoading)
@@ -44,7 +62,7 @@ class DetailViewModelTest {
             every { getItemDetail.cached(ITEM_ID) } returns flowOf(item)
             coEvery { getItemDetail(ITEM_ID) } returns AppResult.Failure(AppError.Network)
 
-            val viewModel = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail)
+            val viewModel = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail, mockk())
 
             val state = viewModel.state.value
             assertEquals(AppError.Network, state.error)

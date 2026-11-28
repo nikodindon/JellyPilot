@@ -29,6 +29,9 @@ fun mediaKindLabel(kind: MediaKind): String =
         MediaKind.Series -> stringResource(R.string.detail_type_series)
         MediaKind.Episode -> stringResource(R.string.detail_type_episode)
         MediaKind.Other -> stringResource(R.string.detail_type_other)
+        MediaKind.Season -> stringResource(R.string.series_season)
+        MediaKind.Album -> stringResource(R.string.music_album)
+        MediaKind.Audio -> stringResource(R.string.music_track)
     }
 
 @Composable

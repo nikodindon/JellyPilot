@@ -66,6 +66,7 @@ class LibraryRepositoryImpl
                         when (library.collectionType) {
                             CollectionType.Movies -> listOf(BaseItemKind.MOVIE)
                             CollectionType.TvShows -> listOf(BaseItemKind.SERIES)
+                            CollectionType.Music -> listOf(BaseItemKind.MUSIC_ALBUM)
                             else -> emptyList()
                         }
                     val response =

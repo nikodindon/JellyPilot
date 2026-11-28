@@ -53,6 +53,8 @@ fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
                 },
         studios = studios.orEmpty().mapNotNull { it.name },
         taglines = taglines.orEmpty(),
+        albumId = albumId?.toString(),
+        artist = artists.orEmpty().joinToString(", ").ifBlank { null },
     )
 }
 
@@ -60,7 +62,10 @@ private fun BaseItemKind.toMediaKind(): MediaKind =
     when (this) {
         BaseItemKind.MOVIE -> MediaKind.Movie
         BaseItemKind.SERIES -> MediaKind.Series
+        BaseItemKind.SEASON -> MediaKind.Season
         BaseItemKind.EPISODE -> MediaKind.Episode
+        BaseItemKind.MUSIC_ALBUM -> MediaKind.Album
+        BaseItemKind.AUDIO -> MediaKind.Audio
         else -> MediaKind.Other
     }
 

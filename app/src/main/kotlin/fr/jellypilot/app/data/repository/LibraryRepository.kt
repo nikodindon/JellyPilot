@@ -12,6 +12,8 @@ interface LibraryRepository {
 }
 
 interface ItemRepository {
+    suspend fun children(parentId: String): AppResult<List<MediaItem>>
+
     suspend fun resume(limit: Int = 12): AppResult<List<MediaItem>>
 
     suspend fun nextUp(limit: Int = 12): AppResult<List<MediaItem>>

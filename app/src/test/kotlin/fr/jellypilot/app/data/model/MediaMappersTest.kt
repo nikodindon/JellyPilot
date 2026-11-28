@@ -16,6 +16,27 @@ import org.jellyfin.sdk.model.api.CollectionType as SdkCollectionType
 
 class MediaMappersTest {
     @Test
+    fun `maps music albums and tracks with artist and album identity`() {
+        val albumId = UUID.randomUUID()
+        val album = BaseItemDto(id = albumId, name = "Album", type = BaseItemKind.MUSIC_ALBUM)
+        val track =
+            BaseItemDto(
+                id = UUID.randomUUID(),
+                name = "Track",
+                type = BaseItemKind.AUDIO,
+                albumId = albumId,
+                artists = listOf("Artist"),
+                indexNumber = 2,
+            )
+        assertEquals(MediaKind.Album, album.toMediaItem("https://example.com").kind)
+        val mapped = track.toMediaItem("https://example.com")
+        assertEquals(MediaKind.Audio, mapped.kind)
+        assertEquals(albumId.toString(), mapped.albumId)
+        assertEquals("Artist", mapped.artist)
+        assertEquals(2, mapped.indexNumber)
+    }
+
+    @Test
     fun `maps a movie with images, progress and people`() {
         val id = UUID.randomUUID()
         val dto =

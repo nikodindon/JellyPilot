@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class MediaKind { Movie, Series, Episode, Other }
+enum class MediaKind { Movie, Series, Season, Episode, Album, Audio, Other }
 
 @Serializable
 @Immutable
@@ -37,6 +37,8 @@ data class MediaItem(
     val people: List<MediaPerson> = emptyList(),
     val studios: List<String> = emptyList(),
     val taglines: List<String> = emptyList(),
+    val albumId: String? = null,
+    val artist: String? = null,
 ) {
     val isPlayable: Boolean get() = kind == MediaKind.Movie || kind == MediaKind.Episode
 }

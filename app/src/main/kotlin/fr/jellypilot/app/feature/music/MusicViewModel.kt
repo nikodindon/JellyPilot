@@ -1,0 +1,116 @@
+package fr.jellypilot.app.feature.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import fr.jellypilot.app.core.common.AppResult
+import fr.jellypilot.app.core.security.SessionManager
+import fr.jellypilot.app.data.repository.ItemRepository
+import fr.jellypilot.app.domain.model.MediaKind
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import javax.inject.Inject
+
+@HiltViewModel
+class MusicViewModel
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        savedStateHandle: SavedStateHandle,
+        private val repository: ItemRepository,
+        private val sessions: SessionManager,
+    ) : ViewModel() {
+        private val itemId = requireNotNull(savedStateHandle.get<String>("itemId"))
+        private val _controller = MutableStateFlow<MediaController?>(null)
+        val controller = _controller.asStateFlow()
+        private val _error = MutableStateFlow(false)
+        val error = _error.asStateFlow()
+        private val future =
+            MediaController
+                .Builder(
+                    context,
+                    SessionToken(context, ComponentName(context, MusicService::class.java)),
+                ).buildAsync()
+
+        init {
+            future.addListener({
+                runCatching { future.get() }
+                    .onSuccess {
+                        _controller.value = it
+                        load(it)
+                    }.onFailure { _error.value = true }
+            }, ContextCompat.getMainExecutor(context))
+        }
+
+        private fun load(player: MediaController) {
+            if (itemId.isBlank()) return
+            viewModelScope.launch {
+                val result = repository.detail(itemId)
+                if (result !is AppResult.Success) {
+                    _error.value = true
+                    return@launch
+                }
+                val selected = result.data
+                val parent = if (selected.kind == MediaKind.Album) selected.id else selected.albumId
+                val children = parent?.let { repository.children(it) }
+                val tracks =
+                    (children as? AppResult.Success)
+                        ?.data
+                        ?.filter { it.kind == MediaKind.Audio }
+                        ?.takeIf { it.isNotEmpty() } ?: listOf(selected).filter { it.kind == MediaKind.Audio }
+                val session = sessions.current()
+                if (session == null || tracks.isEmpty()) {
+                    _error.value = true
+                    return@launch
+                }
+                if (player.currentMediaItem?.mediaId == itemId) return@launch
+                player.setMediaItems(
+                    tracks.map { track ->
+                        val uri =
+                            session.serverUrl
+                                .toHttpUrl()
+                                .newBuilder()
+                                .addPathSegment("Audio")
+                                .addPathSegment(track.id)
+                                .addPathSegment("stream")
+                                .addQueryParameter("static", "true")
+                                .build()
+                                .toString()
+                        MediaItem
+                            .Builder()
+                            .setMediaId(track.id)
+                            .setUri(uri)
+                            .setMediaMetadata(
+                                MediaMetadata
+                                    .Builder()
+                                    .setTitle(track.name)
+                                    .setArtist(track.artist)
+                                    .setArtworkUri(track.posterUrl?.let(Uri::parse))
+                                    .build(),
+                            ).build()
+                    },
+                    tracks.indexOfFirst { it.id == itemId }.coerceAtLeast(0),
+                    0L,
+                )
+                player.prepare()
+                player.play()
+            }
+        }
+
+        override fun onCleared() {
+            MediaController.releaseFuture(future)
+            super.onCleared()
+        }
+    }

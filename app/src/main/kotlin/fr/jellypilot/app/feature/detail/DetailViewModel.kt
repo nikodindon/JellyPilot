@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.jellypilot.app.core.common.AppError
 import fr.jellypilot.app.core.common.AppResult
+import fr.jellypilot.app.data.repository.ItemRepository
 import fr.jellypilot.app.domain.model.MediaItem
+import fr.jellypilot.app.domain.model.MediaKind
 import fr.jellypilot.app.domain.usecase.GetItemDetailUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +24,9 @@ data class DetailUiState(
     val similar: List<MediaItem> = emptyList(),
     val isLoading: Boolean = true,
     val error: AppError? = null,
+    val children: List<MediaItem> = emptyList(),
+    val childrenLoading: Boolean = false,
+    val childrenError: AppError? = null,
 )
 
 @HiltViewModel
@@ -30,6 +35,7 @@ class DetailViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val getItemDetail: GetItemDetailUseCase,
+        private val itemRepository: ItemRepository,
     ) : ViewModel() {
         private val itemId: String = requireNotNull(savedStateHandle.get<String>("itemId"))
 
@@ -53,7 +59,7 @@ class DetailViewModel
             viewModelScope.launch {
                 _state.update { it.copy(isLoading = it.item == null, error = null) }
                 when (val result = getItemDetail(itemId)) {
-                    is AppResult.Success ->
+                    is AppResult.Success -> {
                         _state.update {
                             it.copy(
                                 item = result.data.item,
@@ -62,9 +68,32 @@ class DetailViewModel
                                 error = null,
                             )
                         }
+                        if (result.data.item.kind in
+                            listOf(MediaKind.Series, MediaKind.Season, MediaKind.Album)
+                        ) {
+                            loadChildren()
+                        }
+                    }
                     is AppResult.Failure ->
                         _state.update {
                             it.copy(isLoading = false, error = result.error)
+                        }
+                }
+            }
+        }
+
+        fun loadChildren() {
+            if (_state.value.childrenLoading) return
+            viewModelScope.launch {
+                _state.update { it.copy(childrenLoading = true, childrenError = null) }
+                when (val result = itemRepository.children(itemId)) {
+                    is AppResult.Success -> _state.update { it.copy(children = result.data, childrenLoading = false) }
+                    is AppResult.Failure ->
+                        _state.update {
+                            it.copy(
+                                childrenError = result.error,
+                                childrenLoading = false,
+                            )
                         }
                 }
             }

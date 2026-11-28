@@ -3,9 +3,11 @@ package fr.jellypilot.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.jellypilot.app.core.common.AppResult
 import fr.jellypilot.app.core.datastore.AppSettings
 import fr.jellypilot.app.core.datastore.SettingsDataStore
 import fr.jellypilot.app.core.designsystem.theme.ThemeMode
+import fr.jellypilot.app.core.network.ServerUrlValidator
 import fr.jellypilot.app.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +23,7 @@ class ProfileViewModel
     constructor(
         private val settings: SettingsDataStore,
         private val authRepository: AuthRepository,
+        @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     ) : ViewModel() {
         val appSettings: StateFlow<AppSettings> =
             settings.settings.stateIn(
@@ -31,6 +34,36 @@ class ProfileViewModel
 
         private val _signedOut = MutableStateFlow(false)
         val signedOut: StateFlow<Boolean> = _signedOut.asStateFlow()
+        private val _connection = MutableStateFlow("")
+        val connection: StateFlow<String> = _connection.asStateFlow()
+
+        fun updateConnection(
+            url: String,
+            username: String,
+            password: String,
+        ) {
+            if (_connection.value == "loading") return
+            _connection.value = "loading"
+            viewModelScope.launch {
+                val address = ServerUrlValidator.validate(url)
+                if (address !is AppResult.Success) {
+                    _connection.value = "error"
+                    return@launch
+                }
+                val server = authRepository.validateServer(address.data)
+                if (server !is AppResult.Success) {
+                    _connection.value = "error"
+                    return@launch
+                }
+                val result = authRepository.signIn(address.data.url, server.data, username.trim(), password)
+                if (result is AppResult.Success) stopMusic()
+                _connection.value = if (result is AppResult.Success) "success" else "error"
+            }
+        }
+
+        fun resetConnection() {
+            _connection.value = ""
+        }
 
         fun setThemeMode(mode: ThemeMode) {
             viewModelScope.launch { settings.setThemeMode(mode) }
@@ -42,8 +75,15 @@ class ProfileViewModel
 
         fun signOut() {
             viewModelScope.launch {
+                stopMusic()
                 authRepository.signOut()
                 _signedOut.value = true
             }
+        }
+
+        private fun stopMusic() {
+            context.stopService(
+                android.content.Intent(context, fr.jellypilot.app.feature.music.MusicService::class.java),
+            )
         }
     }

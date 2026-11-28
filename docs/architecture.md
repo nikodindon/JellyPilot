@@ -93,6 +93,18 @@ images or playback data.
 - **Pragmatic detekt limits**: composable functions are naturally long; `LongMethod` is raised to 250 and
   `LongParameterList` to 12 instead of suppressing every screen.
 
+## Music playback (initial implementation)
+
+Music libraries display albums; album details list tracks in disc/track order. `MusicRoute` opens a queue-backed
+Media3 controller. `MusicService` owns ExoPlayer and a MediaSession independently of navigation, with audio focus,
+headphone-disconnect pause, media notification, lock-screen controls, and previous/next commands. A title shortcut
+above the bottom navigation reopens the active queue. Logout, server changes and video playback stop the music
+service so old credentials and concurrent playback are not retained.
+
+Audio currently uses authenticated direct streaming (`/Audio/{id}/stream?static=true`). Formats unsupported by the
+device show an error; audio transcoding fallback, Jellyfin music progress reporting, shuffle/repeat UI and offline
+playback remain follow-up work. This does not complete all of roadmap v0.4.
+
 ## Testing
 
 - JVM: JUnit 5 tests cover URL validation, formatters, DTO mappers and Login/Home/Library/Detail ViewModels.

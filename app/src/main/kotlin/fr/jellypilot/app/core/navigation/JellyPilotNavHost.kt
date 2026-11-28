@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -40,6 +41,8 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val activity = context.findActivity()
+    val musicTitle by fr.jellypilot.app.feature.music.MusicService.currentTitle
+        .collectAsStateWithLifecycle()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -54,10 +57,17 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                JellyPilotBottomBar(
-                    currentDestination = currentDestination,
-                    onSelect = { destination -> navController.navigateToTab(destination.route) },
-                )
+                androidx.compose.foundation.layout.Column {
+                    if (musicTitle != null) {
+                        androidx.compose.material3.TextButton(onClick = { navController.navigate(MusicRoute("")) }) {
+                            androidx.compose.material3.Text(musicTitle.orEmpty())
+                        }
+                    }
+                    JellyPilotBottomBar(
+                        currentDestination = currentDestination,
+                        onSelect = { destination -> navController.navigateToTab(destination.route) },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -150,6 +160,11 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 
             composable<ProfileRoute> {
                 ProfileScreen(
+                    onConnectionChanged = {
+                        navController.navigate(HomeRoute) {
+                            popUpTo<HomeRoute> { inclusive = true }
+                        }
+                    },
                     onSignedOut = {
                         navController.navigate(AddServerRoute) {
                             popUpTo<HomeRoute> { inclusive = true }
@@ -163,7 +178,13 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                     onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
+                    onPlayMusic = { itemId -> navController.navigate(MusicRoute(itemId)) },
                 )
+            }
+
+            composable<MusicRoute> {
+                fr.jellypilot.app.feature.music
+                    .MusicScreen(onBack = { navController.popBackStack() })
             }
 
             composable<PlayerRoute> {

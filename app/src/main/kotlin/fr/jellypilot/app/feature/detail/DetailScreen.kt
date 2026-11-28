@@ -68,6 +68,7 @@ fun DetailScreen(
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onPlay: (String) -> Unit,
+    onPlayMusic: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
@@ -110,7 +111,19 @@ fun DetailScreen(
                         similar = state.similar,
                         onBack = onBack,
                         onOpenDetail = onOpenDetail,
-                        onPlay = { onPlay(item.id) },
+                        onPlay = {
+                            if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio ||
+                                item.kind == fr.jellypilot.app.domain.model.MediaKind.Album
+                            ) {
+                                onPlayMusic(item.id)
+                            } else {
+                                onPlay(item.id)
+                            }
+                        },
+                        childrenState = state,
+                        onRetryChildren = viewModel::loadChildren,
+                        onPlayEpisode = onPlay,
+                        onPlayMusic = onPlayMusic,
                     )
             }
         }
@@ -118,12 +131,17 @@ fun DetailScreen(
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod")
 private fun DetailContent(
     item: MediaItem,
     similar: List<MediaItem>,
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onPlay: () -> Unit,
+    childrenState: DetailUiState,
+    onRetryChildren: () -> Unit,
+    onPlayEpisode: (String) -> Unit,
+    onPlayMusic: (String) -> Unit,
 ) {
     var overviewExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -137,7 +155,10 @@ private fun DetailContent(
         item(key = "header") {
             DetailHeader(item = item, onBack = onBack)
         }
-        if (item.isPlayable) {
+        if (item.isPlayable ||
+            item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio ||
+            item.kind == fr.jellypilot.app.domain.model.MediaKind.Album
+        ) {
             item(key = "actions") {
                 Button(
                     onClick = onPlay,
@@ -161,6 +182,76 @@ private fun DetailContent(
                             ),
                         style = MaterialTheme.typography.titleSmall,
                     )
+                }
+            }
+        }
+        if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Series ||
+            item.kind == fr.jellypilot.app.domain.model.MediaKind.Season ||
+            item.kind == fr.jellypilot.app.domain.model.MediaKind.Album
+        ) {
+            item(key = "children") {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(
+                        title =
+                            stringResource(
+                                if (item.kind ==
+                                    fr.jellypilot.app.domain.model.MediaKind.Series
+                                ) {
+                                    R.string.series_seasons
+                                } else {
+                                    if (item.kind ==
+                                        fr.jellypilot.app.domain.model.MediaKind.Album
+                                    ) {
+                                        R.string.music_tracks
+                                    } else {
+                                        R.string.series_episodes
+                                    }
+                                },
+                            ),
+                    )
+                    if (childrenState.childrenLoading) CircularProgressIndicator()
+                    if (childrenState.childrenError !=
+                        null
+                    ) {
+                        ErrorState(error = childrenState.childrenError, onRetry = onRetryChildren)
+                    }
+                    if (!childrenState.childrenLoading &&
+                        childrenState.childrenError == null &&
+                        childrenState.children.isEmpty()
+                    ) {
+                        Text(stringResource(R.string.series_empty))
+                    }
+                }
+            }
+            items(childrenState.children, key = { "child-${it.id}" }) { child ->
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    TextButton(onClick = { onOpenDetail(child.id) }) {
+                        Text(listOfNotNull(child.indexNumber?.toString(), child.name).joinToString(" · "))
+                    }
+                    if (child.isPlayable || child.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
+                        Text(child.overview.orEmpty(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Button(onClick = {
+                            if (child.kind ==
+                                fr.jellypilot.app.domain.model.MediaKind.Audio
+                            ) {
+                                onPlayMusic(child.id)
+                            } else {
+                                onPlayEpisode(child.id)
+                            }
+                        }) {
+                            Text(
+                                stringResource(
+                                    if ((child.progress ?: 0f) >
+                                        0f
+                                    ) {
+                                        R.string.action_resume
+                                    } else {
+                                        R.string.action_play
+                                    },
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }

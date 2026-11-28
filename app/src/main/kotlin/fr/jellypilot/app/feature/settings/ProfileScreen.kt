@@ -51,14 +51,21 @@ import fr.jellypilot.app.R
 import fr.jellypilot.app.core.designsystem.theme.ThemeMode
 
 @Composable
+@Suppress("LongMethod")
 fun ProfileScreen(
     onSignedOut: () -> Unit,
+    onConnectionChanged: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.appSettings.collectAsStateWithLifecycle()
     val signedOut by viewModel.signedOut.collectAsStateWithLifecycle()
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    var editConnection by rememberSaveable { mutableStateOf(false) }
+    val connection by viewModel.connection.collectAsStateWithLifecycle()
+    LaunchedEffect(connection) {
+        if (connection == "success") onConnectionChanged()
+    }
 
     LaunchedEffect(signedOut) {
         if (signedOut) onSignedOut()
@@ -143,6 +150,12 @@ fun ProfileScreen(
                             stringResource(R.string.profile_server_value, settings.serverUrl.orEmpty(), it)
                         },
                 )
+                OutlinedButton(onClick = {
+                    viewModel.resetConnection()
+                    editConnection = true
+                }) {
+                    Text(stringResource(R.string.connection_edit))
+                }
             }
         }
 
@@ -268,6 +281,15 @@ fun ProfileScreen(
         }
     }
 
+    if (editConnection) {
+        ConnectionDialog(
+            initialUrl = settings.serverUrl.orEmpty(),
+            initialUsername = settings.userName.orEmpty(),
+            status = connection,
+            onDismiss = { editConnection = false },
+            onSave = viewModel::updateConnection,
+        )
+    }
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
