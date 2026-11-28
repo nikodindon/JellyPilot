@@ -19,8 +19,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import java.util.UUID
@@ -38,6 +40,91 @@ class ItemRepositoryImpl
         private val cachedItemDao: CachedItemDao,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : ItemRepository {
+        override suspend fun setFavorite(
+            itemId: String,
+            favorite: Boolean,
+        ): AppResult<MediaItem> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val api = client.api(session.serverUrl, session.token).userLibraryApi
+                    if (favorite) {
+                        api.markFavoriteItem(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId))
+                    } else {
+                        api.unmarkFavoriteItem(
+                            itemId = UUID.fromString(itemId),
+                            userId = UUID.fromString(session.userId),
+                        )
+                    }
+                    detail(itemId)
+                }
+            }
+
+        override suspend fun setPlayed(
+            itemId: String,
+            played: Boolean,
+        ): AppResult<MediaItem> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val api = client.api(session.serverUrl, session.token).playStateApi
+                    if (played) {
+                        api.markPlayedItem(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId))
+                    } else {
+                        api.markUnplayedItem(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId))
+                    }
+                    detail(itemId)
+                }
+            }
+
+        override suspend fun search(
+            query: String,
+            kind: fr.jellypilot.app.domain.model.MediaKind?,
+            start: Int,
+            limit: Int,
+        ): AppResult<LibraryPage> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val types =
+                        when (kind) {
+                            fr.jellypilot.app.domain.model.MediaKind.Movie -> listOf(BaseItemKind.MOVIE)
+                            fr.jellypilot.app.domain.model.MediaKind.Series -> listOf(BaseItemKind.SERIES)
+                            fr.jellypilot.app.domain.model.MediaKind.Album -> listOf(BaseItemKind.MUSIC_ALBUM)
+                            fr.jellypilot.app.domain.model.MediaKind.Audio -> listOf(BaseItemKind.AUDIO)
+                            else ->
+                                listOf(
+                                    BaseItemKind.MOVIE,
+                                    BaseItemKind.SERIES,
+                                    BaseItemKind.EPISODE,
+                                    BaseItemKind.MUSIC_ALBUM,
+                                    BaseItemKind.AUDIO,
+                                )
+                        }
+                    val response =
+                        client
+                            .api(session.serverUrl, session.token)
+                            .itemsApi
+                            .getItems(
+                                userId = UUID.fromString(session.userId),
+                                searchTerm = query.trim(),
+                                recursive = true,
+                                startIndex = start,
+                                limit = limit,
+                                includeItemTypes = types,
+                                fields = rowFields,
+                                enableUserData = true,
+                                enableTotalRecordCount = true,
+                            ).content
+                    AppResult.Success(
+                        LibraryPage(
+                            response.items.map { it.toMediaItem(session.serverUrl) },
+                            response.totalRecordCount,
+                        ),
+                    )
+                }
+            }
+
         private val json =
             Json {
                 ignoreUnknownKeys = true

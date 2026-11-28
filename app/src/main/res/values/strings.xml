@@ -206,4 +206,25 @@
     <string name="music_next">Suivant</string>
     <string name="music_stop">Arrêter</string>
     <string name="music_queue">File de lecture</string>
+    <string name="search_all">Tout</string>
+    <string name="search_prompt">Recherchez un film, une série, un album ou un morceau.</string>
+    <string name="search_empty">Aucun résultat.</string>
+    <string name="search_load_more">Afficher plus</string>
+    <string name="music_shuffle">Aléatoire</string>
+    <string name="music_repeat_one">Répéter : un</string>
+    <string name="music_repeat_all">Répéter : tout</string>
+    <string name="music_repeat_off">Répétition désactivée</string>
+    <string name="detail_remove_favorite">Retirer des favoris</string>
+    <string name="detail_add_favorite">Ajouter aux favoris</string>
+    <string name="detail_mark_unplayed">Marquer non vu</string>
+    <string name="detail_mark_played">Marquer vu</string>
+    <string name="detail_action_error">Modification impossible. Réessayez.</string>
+    <string name="library_sort_recent">Récents</string>
+    <string name="library_sort_name">Nom A–Z</string>
+    <string name="library_sort_year">Année</string>
+    <string name="library_sort_rating">Note</string>
+    <string name="library_favorites">Favoris</string>
+    <string name="library_unplayed">Non vus</string>
+    <string name="player_next_episode">Épisode suivant</string>
+    <string name="player_next_countdown">%1$s démarre dans %2$d secondes.</string>
 </resources>

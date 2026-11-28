@@ -102,8 +102,23 @@ above the bottom navigation reopens the active queue. Logout, server changes and
 service so old credentials and concurrent playback are not retained.
 
 Audio currently uses authenticated direct streaming (`/Audio/{id}/stream?static=true`). Formats unsupported by the
-device show an error; audio transcoding fallback, Jellyfin music progress reporting, shuffle/repeat UI and offline
+device show an error; audio transcoding fallback, Jellyfin music progress reporting and offline
 playback remain follow-up work. This does not complete all of roadmap v0.4.
+
+The mini-player exposes play/pause and returns to the active queue without restarting it. Shuffle and repeat
+(off/all/one) are delegated to Media3 so system commands and the UI share the same playback state.
+
+## Catalogue and series improvements
+
+`SearchViewModel` debounces input, cancels superseded requests and rejects stale responses. Search uses paginated
+`/Items` requests, with movie/series/album/audio filters and explicit loading, empty, retry and load-more states.
+Library paging sources are recreated when sorting or favorite/unplayed filters change; filtering is server-side.
+Favorite/watched mutations update detail state only after a successful server response and refresh the cached item.
+Cancellation exceptions propagate through API mapping; SDK timeouts are mapped to network errors.
+
+Video buffering times out after 60 seconds instead of leaving a spinner indefinitely. Episode playback looks up
+the next sibling episode and offers a cancellable 10-second countdown at completion. Crossing season boundaries
+and full automatic episode-chain device verification remain follow-up work.
 
 ## Testing
 

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
@@ -32,6 +33,9 @@ data class LibraryUiState(
     val libraries: List<MediaLibrary> = emptyList(),
     val selected: MediaLibrary? = null,
     val error: AppError? = null,
+    val options: fr.jellypilot.app.domain.model.LibraryOptions =
+        fr.jellypilot.app.domain.model
+            .LibraryOptions(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,11 +50,17 @@ class LibraryViewModel
         val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
         private val selectedLibrary = MutableStateFlow<MediaLibrary?>(null)
+        private val options =
+            MutableStateFlow(
+                fr.jellypilot.app.domain.model
+                    .LibraryOptions(),
+            )
 
         val items: Flow<PagingData<MediaItem>> =
             selectedLibrary
                 .filterNotNull()
-                .flatMapLatest { library ->
+                .combine(options) { library, selectedOptions -> library to selectedOptions }
+                .flatMapLatest { (library, selectedOptions) ->
                     Pager(
                         config =
                             PagingConfig(
@@ -59,7 +69,7 @@ class LibraryViewModel
                                 prefetchDistance = 8,
                                 enablePlaceholders = false,
                             ),
-                        pagingSourceFactory = { libraryRepository.pagingSource(library) },
+                        pagingSourceFactory = { libraryRepository.pagingSource(library, selectedOptions) },
                     ).flow
                 }.cachedIn(viewModelScope)
 
@@ -73,6 +83,11 @@ class LibraryViewModel
         }
 
         fun retry() = loadLibraries()
+
+        fun setOptions(value: fr.jellypilot.app.domain.model.LibraryOptions) {
+            options.value = value
+            _state.update { it.copy(options = value) }
+        }
 
         private fun loadLibraries() {
             viewModelScope.launch {

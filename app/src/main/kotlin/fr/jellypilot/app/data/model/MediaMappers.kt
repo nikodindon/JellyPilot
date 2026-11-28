@@ -37,6 +37,7 @@ fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
         backdropUrl = backdrop ?: poster,
         progress = playbackProgress(userData?.playbackPositionTicks, runTimeTicks),
         played = userData?.played ?: false,
+        favorite = userData?.isFavorite ?: false,
         genres = genres.orEmpty(),
         people =
             people
@@ -54,6 +55,7 @@ fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
         studios = studios.orEmpty().mapNotNull { it.name },
         taglines = taglines.orEmpty(),
         albumId = albumId?.toString(),
+        parentId = parentId?.toString(),
         artist = artists.orEmpty().joinToString(", ").ifBlank { null },
     )
 }

@@ -27,6 +27,8 @@ data class DetailUiState(
     val children: List<MediaItem> = emptyList(),
     val childrenLoading: Boolean = false,
     val childrenError: AppError? = null,
+    val updating: Boolean = false,
+    val actionError: AppError? = null,
 )
 
 @HiltViewModel
@@ -54,6 +56,31 @@ class DetailViewModel
         }
 
         fun retry() = load()
+
+        fun toggleFavorite() = updateItem(favorite = true)
+
+        fun togglePlayed() = updateItem(favorite = false)
+
+        private fun updateItem(favorite: Boolean) {
+            val item = _state.value.item ?: return
+            if (_state.value.updating) return
+            _state.update { it.copy(updating = true, actionError = null) }
+            viewModelScope.launch {
+                val result =
+                    if (favorite) {
+                        itemRepository.setFavorite(
+                            itemId,
+                            !item.favorite,
+                        )
+                    } else {
+                        itemRepository.setPlayed(itemId, !item.played)
+                    }
+                when (result) {
+                    is AppResult.Success -> _state.update { it.copy(item = result.data, updating = false) }
+                    is AppResult.Failure -> _state.update { it.copy(updating = false, actionError = result.error) }
+                }
+            }
+        }
 
         private fun load() {
             viewModelScope.launch {

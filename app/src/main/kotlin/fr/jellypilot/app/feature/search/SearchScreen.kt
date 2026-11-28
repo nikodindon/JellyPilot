@@ -2,78 +2,90 @@ package fr.jellypilot.app.feature.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.jellypilot.app.R
-import fr.jellypilot.app.core.designsystem.component.EmptyState
+import fr.jellypilot.app.core.designsystem.component.ErrorState
+import fr.jellypilot.app.domain.model.MediaKind
 
 @Composable
 fun SearchScreen(
-    onExploreLibraries: () -> Unit,
+    onOpenItem: (String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: SearchViewModel = hiltViewModel(),
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp),
+        modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.nav_search),
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(16.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = CircleShape,
+        Text(stringResource(R.string.nav_search), style = MaterialTheme.typography.headlineMedium)
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = viewModel::setQuery,
+            label = { Text(stringResource(R.string.search_hint)) },
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val filters =
+                listOf(
+                    null to R.string.search_all,
+                    MediaKind.Movie to R.string.detail_type_movie,
+                    MediaKind.Series to R.string.detail_type_series,
+                    MediaKind.Album to R.string.music_album,
+                    MediaKind.Audio to R.string.music_tracks,
                 )
-                Text(
-                    text = stringResource(R.string.search_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            items(filters) { (kind, label) ->
+                FilterChip(selected = state.kind == kind, onClick = {
+                    viewModel.setKind(kind)
+                }, label = { Text(stringResource(label)) })
             }
         }
-        Spacer(Modifier.height(28.dp))
-        EmptyState(
-            icon = Icons.Rounded.Explore,
-            title = stringResource(R.string.search_placeholder_title),
-            message = stringResource(R.string.search_placeholder_body),
-            actionLabel = stringResource(R.string.search_placeholder_action),
-            onAction = onExploreLibraries,
-        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.query.isBlank()) item { Text(stringResource(R.string.search_prompt)) }
+            if (state.error != null) item { ErrorState(error = state.error!!, onRetry = viewModel::search) }
+            if (!state.loading && state.error == null) {
+                if (state.query.isNotBlank() && state.items.isEmpty()) {
+                    item { Text(stringResource(R.string.search_empty)) }
+                }
+            }
+            items(state.items, key = { it.id }) { item ->
+                TextButton(onClick = { onOpenItem(item.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            listOfNotNull(item.artist, item.seriesName, item.year?.toString()).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+            if (state.loading) item { CircularProgressIndicator() }
+            if (!state.loading && state.items.size < state.total) {
+                item {
+                    TextButton(onClick = viewModel::loadMore) { Text(stringResource(R.string.search_load_more)) }
+                }
+            }
+        }
     }
 }

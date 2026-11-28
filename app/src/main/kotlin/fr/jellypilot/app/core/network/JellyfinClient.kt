@@ -112,6 +112,10 @@ class JellyfinClient
 inline fun <T> runCatchingApi(block: () -> AppResult<T>): AppResult<T> =
     try {
         block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: org.jellyfin.sdk.api.client.exception.TimeoutException) {
+        AppResult.Failure(AppError.Network, e)
     } catch (e: InvalidStatusException) {
         when (e.status) {
             HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> AppResult.Failure(AppError.Unauthorized, e)

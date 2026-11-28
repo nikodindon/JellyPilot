@@ -39,6 +39,8 @@ data class MediaItem(
     val taglines: List<String> = emptyList(),
     val albumId: String? = null,
     val artist: String? = null,
+    val favorite: Boolean = false,
+    val parentId: String? = null,
 ) {
     val isPlayable: Boolean get() = kind == MediaKind.Movie || kind == MediaKind.Episode
 }

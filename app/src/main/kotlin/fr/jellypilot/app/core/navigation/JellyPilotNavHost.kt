@@ -59,9 +59,9 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
             if (showBottomBar) {
                 androidx.compose.foundation.layout.Column {
                     if (musicTitle != null) {
-                        androidx.compose.material3.TextButton(onClick = { navController.navigate(MusicRoute("")) }) {
-                            androidx.compose.material3.Text(musicTitle.orEmpty())
-                        }
+                        fr.jellypilot.app.feature.music.MusicMiniPlayer(title = musicTitle.orEmpty(), onOpen = {
+                            navController.navigate(MusicRoute(""))
+                        })
                     }
                     JellyPilotBottomBar(
                         currentDestination = currentDestination,
@@ -150,7 +150,7 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 
             composable<SearchRoute> {
                 SearchScreen(
-                    onExploreLibraries = { navController.navigateToTab(LibraryRoute) },
+                    onOpenItem = { navController.navigate(DetailRoute(it)) },
                 )
             }
 
@@ -188,7 +188,13 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
             }
 
             composable<PlayerRoute> {
-                PlayerScreen(onBack = { navController.popBackStack() })
+                PlayerScreen(
+                    onBack = { navController.popBackStack() },
+                    onPlayNext = { id ->
+                        navController.popBackStack()
+                        navController.navigate(PlayerRoute(id))
+                    },
+                )
             }
         }
     }

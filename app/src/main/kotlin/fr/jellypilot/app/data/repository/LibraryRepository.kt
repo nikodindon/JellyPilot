@@ -8,10 +8,32 @@ import fr.jellypilot.app.domain.model.MediaLibrary
 interface LibraryRepository {
     suspend fun libraries(): AppResult<List<MediaLibrary>>
 
-    fun pagingSource(library: MediaLibrary): PagingSource<Int, MediaItem>
+    fun pagingSource(
+        library: MediaLibrary,
+        options: fr.jellypilot.app.domain.model.LibraryOptions =
+            fr.jellypilot.app.domain.model
+                .LibraryOptions(),
+    ): PagingSource<Int, MediaItem>
 }
 
 interface ItemRepository {
+    suspend fun setFavorite(
+        itemId: String,
+        favorite: Boolean,
+    ): AppResult<MediaItem>
+
+    suspend fun setPlayed(
+        itemId: String,
+        played: Boolean,
+    ): AppResult<MediaItem>
+
+    suspend fun search(
+        query: String,
+        kind: fr.jellypilot.app.domain.model.MediaKind?,
+        start: Int,
+        limit: Int,
+    ): AppResult<LibraryPage>
+
     suspend fun children(parentId: String): AppResult<List<MediaItem>>
 
     suspend fun resume(limit: Int = 12): AppResult<List<MediaItem>>

@@ -87,7 +87,10 @@ data class PlayerUiState(
     val selectedSubtitleId: String? = null,
     val playbackSpeed: Float = 1f,
     val playerError: PlayerErrorKind? = null,
-)
+    val nextEpisode: fr.jellypilot.app.domain.model.MediaItem? = null,
+) {
+    val canPlayNext: Boolean get() = isEnded && nextEpisode != null
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Suppress("TooManyFunctions")
@@ -98,6 +101,7 @@ class PlayerViewModel
         savedStateHandle: SavedStateHandle,
         @ApplicationContext private val context: Context,
         private val playbackRepository: PlaybackRepository,
+        private val items: fr.jellypilot.app.data.repository.ItemRepository,
         private val reporter: PlaybackReporter,
         sessionManager: SessionManager,
     ) : ViewModel() {
@@ -221,6 +225,13 @@ class PlayerViewModel
             stopAndRelease()
         }
 
+        fun onBufferTimeout() {
+            if (released.get() || !_state.value.isBuffering) return
+            player.playWhenReady = false
+            player.stop()
+            setState { it.copy(isLoading = false, isBuffering = false, playerError = PlayerErrorKind.Network) }
+        }
+
         private fun loadPlan() {
             setState { it.copy(isLoading = true, error = null) }
             viewModelScope.launch {
@@ -235,6 +246,7 @@ class PlayerViewModel
                             )
                         }
                         prepare(plan, plan.startMode, plan.startPositionMs)
+                        loadNextEpisode()
                     }
                     is AppResult.Failure ->
                         setState {
@@ -288,6 +300,25 @@ class PlayerViewModel
             player.setMediaSource(source, positionMs.coerceAtLeast(0L))
             player.prepare()
             player.playWhenReady = true
+        }
+
+        private fun loadNextEpisode() {
+            viewModelScope.launch {
+                val detail = items.detail(itemId)
+                if (detail !is AppResult.Success ||
+                    detail.data.kind != fr.jellypilot.app.domain.model.MediaKind.Episode
+                ) {
+                    return@launch
+                }
+                val parent = detail.data.parentId ?: return@launch
+                val children = items.children(parent)
+                if (children is AppResult.Success) {
+                    val episodes = children.data.filter { it.kind == fr.jellypilot.app.domain.model.MediaKind.Episode }
+                    val index = episodes.indexOfFirst { it.id == itemId }
+                    val next = if (index >= 0) episodes.getOrNull(index + 1) else null
+                    setState { it.copy(nextEpisode = next) }
+                }
+            }
         }
 
         @Suppress("SpreadOperator")

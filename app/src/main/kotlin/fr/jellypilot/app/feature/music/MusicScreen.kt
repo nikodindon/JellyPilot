@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -111,6 +112,25 @@ fun MusicScreen(
                     }, enabled = player.hasNextMediaItem()) { Text(stringResource(R.string.music_next)) }
                 }
                 TextButton(onClick = { player.stop() }) { Text(stringResource(R.string.music_stop)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = player.shuffleModeEnabled, onClick = {
+                        player.shuffleModeEnabled =
+                            !player.shuffleModeEnabled
+                    }, label = { Text(stringResource(R.string.music_shuffle)) })
+                    FilterChip(selected = player.repeatMode != Player.REPEAT_MODE_OFF, onClick = {
+                        player.repeatMode = nextRepeatMode(player.repeatMode)
+                    }, label = {
+                        Text(
+                            stringResource(
+                                when (player.repeatMode) {
+                                    Player.REPEAT_MODE_ONE -> R.string.music_repeat_one
+                                    Player.REPEAT_MODE_ALL -> R.string.music_repeat_all
+                                    else -> R.string.music_repeat_off
+                                },
+                            ),
+                        )
+                    })
+                }
             }
             item { Text(stringResource(R.string.music_queue), style = MaterialTheme.typography.titleMedium) }
             items((0 until player.mediaItemCount).toList()) { index ->
@@ -130,3 +150,10 @@ fun MusicScreen(
         }
     }
 }
+
+internal fun nextRepeatMode(current: Int): Int =
+    when (current) {
+        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }

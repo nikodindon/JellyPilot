@@ -206,4 +206,25 @@
     <string name="music_next">Next</string>
     <string name="music_stop">Stop</string>
     <string name="music_queue">Play queue</string>
+    <string name="search_all">All</string>
+    <string name="search_prompt">Search for a movie, series, album or track.</string>
+    <string name="search_empty">No results.</string>
+    <string name="search_load_more">Load more</string>
+    <string name="music_shuffle">Shuffle</string>
+    <string name="music_repeat_one">Repeat one</string>
+    <string name="music_repeat_all">Repeat all</string>
+    <string name="music_repeat_off">Repeat off</string>
+    <string name="detail_remove_favorite">Remove favorite</string>
+    <string name="detail_add_favorite">Add favorite</string>
+    <string name="detail_mark_unplayed">Mark unwatched</string>
+    <string name="detail_mark_played">Mark watched</string>
+    <string name="detail_action_error">Unable to save changes. Try again.</string>
+    <string name="library_sort_recent">Recent</string>
+    <string name="library_sort_name">Name A–Z</string>
+    <string name="library_sort_year">Year</string>
+    <string name="library_sort_rating">Rating</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_unplayed">Unwatched</string>
+    <string name="player_next_episode">Next episode</string>
+    <string name="player_next_countdown">%1$s starts in %2$d seconds.</string>
 </resources>

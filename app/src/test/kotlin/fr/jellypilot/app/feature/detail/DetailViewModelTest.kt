@@ -25,6 +25,31 @@ class DetailViewModelTest {
     private val similar = MediaItem(id = "similar", name = "Arrival", kind = MediaKind.Movie)
 
     @Test
+    fun `updates favorite only after success and preserves state on failure`() =
+        runTest {
+            val repository = mockk<fr.jellypilot.app.data.repository.ItemRepository>()
+            every { getItemDetail.cached(ITEM_ID) } returns flowOf(null)
+            coEvery { getItemDetail(ITEM_ID) } returns AppResult.Success(ItemDetail(item, emptyList()))
+            coEvery { repository.setFavorite(ITEM_ID, true) } returns AppResult.Success(item.copy(favorite = true))
+            coEvery { repository.setPlayed(ITEM_ID, true) } returns AppResult.Failure(AppError.Network)
+            val vm = DetailViewModel(SavedStateHandle(mapOf("itemId" to ITEM_ID)), getItemDetail, repository)
+            vm.toggleFavorite()
+            assertEquals(
+                true,
+                vm.state.value.item
+                    ?.favorite,
+            )
+            vm.togglePlayed()
+            assertEquals(
+                false,
+                vm.state.value.item
+                    ?.played,
+            )
+            assertEquals(AppError.Network, vm.state.value.actionError)
+            assertFalse(vm.state.value.updating)
+        }
+
+    @Test
     fun `loads seasons and retries failed children request`() =
         runTest {
             val repository = mockk<fr.jellypilot.app.data.repository.ItemRepository>()

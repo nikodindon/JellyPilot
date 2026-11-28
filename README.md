@@ -368,7 +368,13 @@ adb logcat --pid=$(adb shell pidof -s fr.jellypilot.app)
 - [x] **v0.1** — Squelette, design system, connexion serveur + login, accueil, bibliothèques, fiche détail
 - [x] **v0.2** — Lecteur vidéo (direct play + transcodage de repli), sous-titres/audio, reprise, rapport de lecture
 - [ ] **v0.3** — Recherche, filtres/tri, séries complètes, favoris/vu, paramètres, onboarding
+  - Déjà disponibles : recherche paginée (films, séries, albums, morceaux), filtres par type, tri du catalogue
+    (date, nom, année, note), favoris/non-vus, navigation saisons/épisodes et favoris/vu sur les fiches.
+  - Connexion serveur/identifiants éditables avec validation ; épisode suivant dans la même saison avec compte à
+    rebours annulable. Historique de recherche, filtres avancés et multi-serveurs enregistrés restent à compléter.
 - [ ] **v0.4** — Musique + lecteur audio en arrière-plan, PiP, trickplay
+  - Lecture MP3 directe, file d’album, mini-lecteur, arrière-plan/notification, aléatoire et répétition disponibles.
+    PiP, trickplay et les fonctions musicales avancées restent à compléter.
 - [ ] **v0.5** — Téléchargements hors-ligne
 - [ ] **v0.6** — Chromecast, skip intro, widgets, Material You dynamique
 - [ ] **v0.7** — Mode Pilote : sessions & télécommande, dashboard

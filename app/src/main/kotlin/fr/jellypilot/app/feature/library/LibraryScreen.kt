@@ -87,6 +87,34 @@ fun LibraryScreen(
             }
         }
 
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(fr.jellypilot.app.domain.model.LibrarySort.entries) { sort ->
+                val label =
+                    when (sort) {
+                        fr.jellypilot.app.domain.model.LibrarySort.Recent -> R.string.library_sort_recent
+                        fr.jellypilot.app.domain.model.LibrarySort.Name -> R.string.library_sort_name
+                        fr.jellypilot.app.domain.model.LibrarySort.Year -> R.string.library_sort_year
+                        fr.jellypilot.app.domain.model.LibrarySort.Rating -> R.string.library_sort_rating
+                    }
+                FilterChip(selected = state.options.sort == sort, onClick = {
+                    viewModel.setOptions(state.options.copy(sort = sort))
+                }, label = { Text(stringResource(label)) })
+            }
+            item {
+                FilterChip(selected = state.options.favoritesOnly, onClick = {
+                    viewModel.setOptions(state.options.copy(favoritesOnly = !state.options.favoritesOnly))
+                }, label = { Text(stringResource(R.string.library_favorites)) })
+            }
+            item {
+                FilterChip(selected = state.options.unplayedOnly, onClick = {
+                    viewModel.setOptions(state.options.copy(unplayedOnly = !state.options.unplayedOnly))
+                }, label = { Text(stringResource(R.string.library_unplayed)) })
+            }
+        }
+
         when {
             state.isLoadingLibraries -> LibrarySkeleton()
             state.error != null -> ErrorState(error = state.error!!, onRetry = viewModel::retry)

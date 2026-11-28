@@ -124,6 +124,9 @@ fun DetailScreen(
                         onRetryChildren = viewModel::loadChildren,
                         onPlayEpisode = onPlay,
                         onPlayMusic = onPlayMusic,
+                        onToggleUserData = { favorite ->
+                            if (favorite) viewModel.toggleFavorite() else viewModel.togglePlayed()
+                        },
                     )
             }
         }
@@ -142,6 +145,7 @@ private fun DetailContent(
     onRetryChildren: () -> Unit,
     onPlayEpisode: (String) -> Unit,
     onPlayMusic: (String) -> Unit,
+    onToggleUserData: (Boolean) -> Unit,
 ) {
     var overviewExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -252,6 +256,31 @@ private fun DetailContent(
                             )
                         }
                     }
+                }
+            }
+        }
+        item(key = "user-actions") {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                TextButton(onClick = { onToggleUserData(true) }, enabled = !childrenState.updating) {
+                    Text(
+                        stringResource(
+                            if (item.favorite) R.string.detail_remove_favorite else R.string.detail_add_favorite,
+                        ),
+                    )
+                }
+                if (item.isPlayable) {
+                    TextButton(onClick = { onToggleUserData(false) }, enabled = !childrenState.updating) {
+                        Text(
+                            stringResource(
+                                if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played,
+                            ),
+                        )
+                    }
+                }
+                if (childrenState.actionError !=
+                    null
+                ) {
+                    Text(stringResource(R.string.detail_action_error), color = MaterialTheme.colorScheme.error)
                 }
             }
         }

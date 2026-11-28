@@ -9,6 +9,7 @@ import fr.jellypilot.app.data.model.toMediaItem
 import fr.jellypilot.app.data.model.toMediaLibrary
 import fr.jellypilot.app.data.paging.LibraryPagingSource
 import fr.jellypilot.app.domain.model.CollectionType
+import fr.jellypilot.app.domain.model.LibrarySort
 import fr.jellypilot.app.domain.model.MediaLibrary
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -50,13 +51,16 @@ class LibraryRepositoryImpl
                 }
             }
 
-        override fun pagingSource(library: MediaLibrary): LibraryPagingSource =
-            LibraryPagingSource { start, limit -> loadPage(library, start, limit) }
+        override fun pagingSource(
+            library: MediaLibrary,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
+        ): LibraryPagingSource = LibraryPagingSource { start, limit -> loadPage(library, start, limit, options) }
 
         private suspend fun loadPage(
             library: MediaLibrary,
             start: Int,
             limit: Int,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
         ): AppResult<LibraryPage> =
             withContext(io) {
                 runCatchingApi {
@@ -77,8 +81,27 @@ class LibraryRepositoryImpl
                                 recursive = true,
                                 startIndex = start,
                                 limit = limit,
-                                sortBy = listOf(ItemSortBy.DATE_CREATED),
-                                sortOrder = listOf(SortOrder.DESCENDING),
+                                sortBy =
+                                    listOf(
+                                        when (options.sort) {
+                                            LibrarySort.Name -> ItemSortBy.SORT_NAME
+                                            LibrarySort.Year -> ItemSortBy.PRODUCTION_YEAR
+                                            LibrarySort.Rating -> ItemSortBy.COMMUNITY_RATING
+                                            else -> ItemSortBy.DATE_CREATED
+                                        },
+                                    ),
+                                sortOrder =
+                                    listOf(
+                                        if (options.sort ==
+                                            LibrarySort.Name
+                                        ) {
+                                            SortOrder.ASCENDING
+                                        } else {
+                                            SortOrder.DESCENDING
+                                        },
+                                    ),
+                                isFavorite = if (options.favoritesOnly) true else null,
+                                isPlayed = if (options.unplayedOnly) false else null,
                                 includeItemTypes = includeTypes,
                                 fields =
                                     listOf(

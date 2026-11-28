@@ -26,6 +26,23 @@ class LibraryViewModelTest {
     private val shows = MediaLibrary("shows", "Séries", CollectionType.TvShows)
 
     @Test
+    fun `keeps filters when selecting another library`() =
+        runTest {
+            coEvery { getLibraries() } returns AppResult.Success(listOf(movies, shows))
+            val vm = LibraryViewModel(getLibraries, libraryRepository)
+            val options =
+                fr.jellypilot.app.domain.model.LibraryOptions(
+                    sort = fr.jellypilot.app.domain.model.LibrarySort.Name,
+                    favoritesOnly = true,
+                    unplayedOnly = true,
+                )
+            vm.setOptions(options)
+            vm.selectLibrary(shows)
+            assertEquals(options, vm.state.value.options)
+            assertEquals(shows, vm.state.value.selected)
+        }
+
+    @Test
     fun `prefers the movie library when loading`() =
         runTest {
             every { libraryRepository.pagingSource(any()) } returns mockk(relaxed = true)

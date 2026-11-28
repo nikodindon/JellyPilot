@@ -94,6 +94,23 @@ import kotlinx.coroutines.delay
 
 private enum class PlayerSheet { Audio, Subtitles, Speed }
 
+private const val BUFFER_TIMEOUT_MS = 60_000L
+private const val NEXT_EPISODE_SECONDS = 10
+
+@Composable
+private fun BufferTimeoutEffect(
+    buffering: Boolean,
+    onTimeout: () -> Unit,
+) {
+    val timeout by androidx.compose.runtime.rememberUpdatedState(onTimeout)
+    LaunchedEffect(buffering) {
+        if (buffering) {
+            delay(BUFFER_TIMEOUT_MS)
+            timeout()
+        }
+    }
+}
+
 private data class SeekFeedback(
     val deltaMs: Long,
     val nonce: Long = System.nanoTime(),
@@ -103,6 +120,7 @@ private data class SeekFeedback(
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
+    onPlayNext: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -115,6 +133,9 @@ fun PlayerScreen(
     var activeSheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+    var nextCancelled by rememberSaveable { mutableStateOf(false) }
+
+    BufferTimeoutEffect(state.isBuffering, viewModel::onBufferTimeout)
 
     fun leave() {
         viewModel.finish()
@@ -262,6 +283,17 @@ fun PlayerScreen(
         }
     }
 
+    if (state.canPlayNext && !nextCancelled) {
+        NextEpisodeDialog(
+            title = state.nextEpisode!!.name,
+            onCancel = { nextCancelled = true },
+            onPlay = {
+                nextCancelled = true
+                viewModel.finish()
+                onPlayNext(state.nextEpisode!!.id)
+            },
+        )
+    }
     if (activeSheet != null) {
         PlayerOptionsSheet(
             sheet = activeSheet!!,
@@ -289,6 +321,30 @@ fun PlayerScreen(
             },
         )
     }
+}
+
+@Composable
+private fun NextEpisodeDialog(
+    title: String,
+    onCancel: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    var seconds by remember { mutableStateOf(NEXT_EPISODE_SECONDS) }
+    val play by androidx.compose.runtime.rememberUpdatedState(onPlay)
+    LaunchedEffect(Unit) {
+        while (seconds > 0) {
+            delay(1_000L)
+            seconds--
+        }
+        play()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.player_next_episode)) },
+        text = { Text(stringResource(R.string.player_next_countdown, title, seconds)) },
+        confirmButton = { TextButton(onClick = onPlay) { Text(stringResource(R.string.action_play)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
