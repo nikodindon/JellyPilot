@@ -375,6 +375,8 @@ adb logcat --pid=$(adb shell pidof -s fr.jellypilot.app)
     requise) disponibles. Filtres avancés et bascule multi-comptes sans ressaisie restent à compléter.
   - « Lire au hasard » dans les bibliothèques, séries, saisons et albums : sélection côté serveur parmi les films,
     épisodes ou morceaux, y compris hors des pages chargées ; filtres favoris/non-vus respectés en bibliothèque.
+  - Vidéo aléatoire : file continue mélangée une fois, sans répétition avant sa fin, avec compteur, bouton suivant
+    et compte à rebours annulable. La file conserve le périmètre et les filtres choisis au lancement.
 - [ ] **v0.4** — Musique + lecteur audio en arrière-plan, PiP, trickplay
   - Lecture MP3 directe, file d’album, mini-lecteur, arrière-plan/notification, aléatoire et répétition disponibles.
     PiP, trickplay et les fonctions musicales avancées restent à compléter.

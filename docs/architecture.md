@@ -119,8 +119,21 @@ Cancellation exceptions propagate through API mapping; SDK timeouts are mapped t
 Random playback requests one playable item from `/Items` with recursive parent scope, movie/episode/audio types,
 `SortBy=Random`, and optional favorite/unplayed filters. It never samples only the currently loaded page. A series
 or season therefore resolves to an episode, and an album resolves to a track. Music starts at that track with its
-album queue shuffled; video plays the selected item (this is not a continuous shuffled video queue). Empty/error
+album queue shuffled. Empty/error
 responses do not navigate. Library selection/filter changes invalidate a pending random result.
+
+Random video playback builds a complete paginated snapshot of eligible movies/episodes under the selected parent,
+keeps the already selected title first, deduplicates ids, and shuffles the remaining titles once. The snapshot is
+persisted in DataStore with a queue UUID and server/user ownership, without credentials. Navigation carries only
+the current item, scope/filter flags and queue UUID, avoiding oversized Android saved-state bundles. Each next
+player resolves the same snapshot rather than drawing a new random item. The queue stops after its last title;
+there is no automatic repeating cycle. One active random video queue is retained, and logout removes it.
+
+The player displays position/total and exposes manual next, including on media errors. End of playback offers a
+cancellable countdown to the next queued video, taking precedence over the normal next-episode order. Errors do
+not auto-skip indefinitely; the user can skip or retry. Missing/mismatched snapshots show a queue error rather than
+silently reshuffling. The activity restores its Jellyfin session before composing a restored navigation stack,
+so process recreation does not construct players with empty authentication headers.
 
 Search history is recorded when a result is opened, capped at ten unique case-insensitive terms, and namespaced by
 server URL and user id. It is shown for an empty query and can be cleared. Saved servers contain only URL, server
@@ -128,7 +141,7 @@ name and username in DataStore. Selecting one pre-fills the connection dialog bu
 no passwords or additional unencrypted tokens are stored. Forgetting a saved address does not disconnect the
 active session. Full encrypted multi-account session switching and LAN/Tailscale address aliasing remain pending.
 
-Video buffering times out after 60 seconds instead of leaving a spinner indefinitely. Episode playback looks up
+Video buffering times out after 60 seconds instead of leaving a spinner indefinitely. Normal episode playback looks up
 the next sibling episode and offers a cancellable 10-second countdown at completion. Crossing season boundaries
 and full automatic episode-chain device verification remain follow-up work.
 

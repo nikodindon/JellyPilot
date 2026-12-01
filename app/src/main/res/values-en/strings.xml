@@ -237,4 +237,11 @@
     <string name="saved_servers_note">Addresses and usernames are remembered. Sign in again to switch servers.</string>
     <string name="saved_server_forget">Forget</string>
     <string name="player_error_server">The server cannot provide this stream. Check the media file and Jellyfin transcoding settings.</string>
+    <string name="player_next_video">Next video</string>
+    <string name="video_queue_loading">Loading shuffled video queue…</string>
+    <string name="video_queue_error">Queue unavailable. Retry or start random playback again from the library.</string>
+    <string name="video_queue_finished">End of queue</string>
+    <string name="video_queue_title">Shuffled video queue</string>
+    <string name="video_queue_position">%1$d / %2$d</string>
+    <string name="video_queue_next">Skip to next</string>
 </resources>

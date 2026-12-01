@@ -120,7 +120,7 @@ private data class SeekFeedback(
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
-    onPlayNext: (String) -> Unit,
+    onPlayNext: (String, String?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -268,6 +268,8 @@ fun PlayerScreen(
                         onSkip = viewModel::skipBy,
                         onOpenSheet = { activeSheet = it },
                         onTapBackground = { controlsVisible = false },
+                        onQueueNext = { playNextVideo(viewModel, onPlayNext) },
+                        onQueueRetry = viewModel::loadVideoQueue,
                     )
                 }
 
@@ -281,16 +283,22 @@ fun PlayerScreen(
                 }
             }
         }
+        VideoQueueErrorControls(
+            state = state,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp),
+            onNext = { playNextVideo(viewModel, onPlayNext) },
+            onRetry = viewModel::loadVideoQueue,
+        )
     }
 
     if (state.canPlayNext && !nextCancelled) {
         NextEpisodeDialog(
-            title = state.nextEpisode!!.name,
+            title = state.nextPlaybackItem!!.name,
+            randomPlayback = state.randomPlayback,
             onCancel = { nextCancelled = true },
             onPlay = {
                 nextCancelled = true
-                viewModel.finish()
-                onPlayNext(state.nextEpisode!!.id)
+                playNextVideo(viewModel, onPlayNext)
             },
         )
     }
@@ -323,9 +331,17 @@ fun PlayerScreen(
     }
 }
 
+private fun playNextVideo(
+    viewModel: PlayerViewModel,
+    onPlayNext: (String, String?) -> Unit,
+) {
+    viewModel.takeNextPlaybackTarget()?.let { (id, queueId) -> onPlayNext(id, queueId) }
+}
+
 @Composable
 private fun NextEpisodeDialog(
     title: String,
+    randomPlayback: Boolean,
     onCancel: () -> Unit,
     onPlay: () -> Unit,
 ) {
@@ -340,7 +356,11 @@ private fun NextEpisodeDialog(
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.player_next_episode)) },
+        title = {
+            Text(
+                stringResource(if (randomPlayback) R.string.player_next_video else R.string.player_next_episode),
+            )
+        },
         text = { Text(stringResource(R.string.player_next_countdown, title, seconds)) },
         confirmButton = { TextButton(onClick = onPlay) { Text(stringResource(R.string.action_play)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
@@ -415,6 +435,8 @@ private fun PlayerControls(
     onSkip: (Long) -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
     onTapBackground: () -> Unit,
+    onQueueNext: () -> Unit,
+    onQueueRetry: () -> Unit,
 ) {
     val plan = state.plan ?: return
     val position = scrubPositionMs ?: state.positionMs
@@ -467,6 +489,7 @@ private fun PlayerControls(
                     .padding(bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            VideoQueueControls(state, onQueueNext, onQueueRetry)
             Slider(
                 value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
                 onValueChange = { onScrub(it.toLong()) },

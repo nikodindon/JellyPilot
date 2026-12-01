@@ -22,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import fr.jellypilot.app.core.util.findActivity
 import fr.jellypilot.app.feature.auth.LoginScreen
 import fr.jellypilot.app.feature.detail.DetailScreen
@@ -189,12 +190,13 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                     .MusicScreen(onBack = { navController.popBackStack() })
             }
 
-            composable<PlayerRoute> {
+            composable<PlayerRoute> { entry ->
+                val route = entry.toRoute<PlayerRoute>()
                 PlayerScreen(
                     onBack = { navController.popBackStack() },
-                    onPlayNext = { id ->
+                    onPlayNext = { id, queueId ->
                         navController.popBackStack()
-                        navController.navigate(PlayerRoute(id))
+                        navController.navigate(route.copy(itemId = id, queueId = queueId))
                     },
                 )
             }
@@ -202,11 +204,19 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
     }
 }
 
-private fun NavHostController.navigateRandomItem(item: fr.jellypilot.app.domain.model.MediaItem) {
+private fun NavHostController.navigateRandomItem(selection: fr.jellypilot.app.domain.model.RandomPlaybackSelection) {
+    val item = selection.item
     if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
         navigate(MusicRoute(item.id, shuffle = true))
     } else {
-        navigate(PlayerRoute(item.id))
+        navigate(
+            PlayerRoute(
+                item.id,
+                randomParentId = selection.parentId,
+                favoritesOnly = selection.options.favoritesOnly,
+                unplayedOnly = selection.options.unplayedOnly,
+            ),
+        )
     }
 }
 

@@ -18,6 +18,11 @@ interface LibraryRepository {
 
 @Suppress("TooManyFunctions")
 interface ItemRepository {
+    suspend fun videoQueue(
+        parentId: String,
+        options: fr.jellypilot.app.domain.model.LibraryOptions,
+    ): AppResult<List<MediaItem>>
+
     suspend fun randomPlayable(
         parentId: String,
         options: fr.jellypilot.app.domain.model.LibraryOptions =

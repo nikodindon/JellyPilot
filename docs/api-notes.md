@@ -43,6 +43,10 @@ Random playback uses `GET /Items` with `ParentId`, `Recursive=true`, `IncludeIte
 `SortBy=Random`, `StartIndex=0` and `Limit=1`. Library favorites/unplayed flags are applied to the playable items
 themselves. HTTP media errors are presented as server stream errors, separately from network connection errors.
 
+For continuous random video, a second paginated `/Items` query snapshots the same parent and filters with
+`IncludeItemTypes=Movie,Episode` and a stable name sort. The app shuffles that snapshot locally, retaining the
+initial randomly selected video first. Subsequent playback uses the persisted order, not another random query.
+
 | Action | SDK call / URL | Notes |
 |---|---|---|
 | Prepare | `mediaInfoApi.getPostedPlaybackInfo(...)` | Sends a codec-aware `DeviceProfile`, resume ticks, and direct/transcode capabilities. |

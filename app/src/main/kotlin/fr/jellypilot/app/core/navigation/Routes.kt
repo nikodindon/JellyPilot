@@ -37,6 +37,10 @@ data class DetailRoute(
 @Serializable
 data class PlayerRoute(
     val itemId: String,
+    val randomParentId: String? = null,
+    val favoritesOnly: Boolean = false,
+    val unplayedOnly: Boolean = false,
+    val queueId: String? = null,
 )
 
 @Serializable

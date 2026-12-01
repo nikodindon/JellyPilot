@@ -40,6 +40,38 @@ class ItemRepositoryImpl
         private val cachedItemDao: CachedItemDao,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : ItemRepository {
+        override suspend fun videoQueue(
+            parentId: String,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
+        ): AppResult<List<MediaItem>> =
+            withContext(io) {
+                runCatchingApi {
+                    val session = sessionManager.require()
+                    val api = client.api(session.serverUrl, session.token).itemsApi
+                    val entries = mutableListOf<MediaItem>()
+                    var start = 0
+                    do {
+                        val page =
+                            api
+                                .getItems(
+                                    userId = UUID.fromString(session.userId),
+                                    parentId = UUID.fromString(parentId),
+                                    recursive = true,
+                                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                                    sortBy = listOf(org.jellyfin.sdk.model.api.ItemSortBy.SORT_NAME),
+                                    startIndex = start,
+                                    limit = CHILDREN_PAGE_SIZE,
+                                    isFavorite = if (options.favoritesOnly) true else null,
+                                    isPlayed = if (options.unplayedOnly) false else null,
+                                    enableUserData = false,
+                                ).content.items
+                        entries.addAll(page.map { it.toMediaItem(session.serverUrl) })
+                        start += page.size
+                    } while (page.size == CHILDREN_PAGE_SIZE)
+                    AppResult.Success(entries.distinctBy { it.id })
+                }
+            }
+
         override suspend fun randomPlayable(
             parentId: String,
             options: fr.jellypilot.app.domain.model.LibraryOptions,

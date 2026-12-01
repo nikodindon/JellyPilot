@@ -47,7 +47,7 @@ import fr.jellypilot.app.core.designsystem.component.ShimmerBox
 @Composable
 fun LibraryScreen(
     onOpenDetail: (String) -> Unit,
-    onPlayRandom: (fr.jellypilot.app.domain.model.MediaItem) -> Unit,
+    onPlayRandom: (fr.jellypilot.app.domain.model.RandomPlaybackSelection) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -56,7 +56,12 @@ fun LibraryScreen(
     LaunchedEffect(state.randomItem) {
         state.randomItem?.let {
             viewModel.consumeRandom()
-            onPlayRandom(it)
+            state.selected?.let { library ->
+                onPlayRandom(
+                    fr.jellypilot.app.domain.model
+                        .RandomPlaybackSelection(it, library.id, state.options),
+                )
+            }
         }
     }
 

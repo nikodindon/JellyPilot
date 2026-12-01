@@ -42,6 +42,7 @@ class SettingsDataStore
             val userName = stringPreferencesKey("user_name")
             val deviceId = stringPreferencesKey("device_id")
             val savedServers = stringPreferencesKey("saved_servers")
+            val videoQueue = stringPreferencesKey("video_queue")
         }
 
         val settings: Flow<AppSettings> =
@@ -65,6 +66,19 @@ class SettingsDataStore
                 }
 
         suspend fun current(): AppSettings = settings.first()
+
+        suspend fun readVideoQueue(): fr.jellypilot.app.core.playback.RandomVideoQueue? {
+            val raw = context.dataStore.data.first()[Keys.videoQueue] ?: return null
+            return runCatching {
+                Json.decodeFromString<fr.jellypilot.app.core.playback.RandomVideoQueue>(
+                    raw,
+                )
+            }.getOrNull()
+        }
+
+        suspend fun saveVideoQueue(queue: fr.jellypilot.app.core.playback.RandomVideoQueue) {
+            context.dataStore.edit { it[Keys.videoQueue] = Json.encodeToString(queue) }
+        }
 
         val savedServers: Flow<List<SavedServer>> =
             context.dataStore.data.map { prefs ->
@@ -164,6 +178,7 @@ class SettingsDataStore
 
         suspend fun clearSession() {
             context.dataStore.edit {
+                it.remove(Keys.videoQueue)
                 it.remove(Keys.userId)
                 it.remove(Keys.userName)
                 it.remove(Keys.serverUrl)

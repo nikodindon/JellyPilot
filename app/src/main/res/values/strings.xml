@@ -237,4 +237,11 @@
     <string name="saved_servers_note">Adresses et identifiants mémorisés. Le mot de passe est demandé pour se reconnecter.</string>
     <string name="saved_server_forget">Oublier</string>
     <string name="player_error_server">Le serveur ne parvient pas à fournir ce flux. Vérifiez le fichier et les réglages de transcodage Jellyfin.</string>
+    <string name="player_next_video">Vidéo suivante</string>
+    <string name="video_queue_loading">Chargement de la file aléatoire…</string>
+    <string name="video_queue_error">File indisponible. Réessayez ou relancez la lecture aléatoire depuis la bibliothèque.</string>
+    <string name="video_queue_finished">Fin de la file</string>
+    <string name="video_queue_title">File vidéo aléatoire</string>
+    <string name="video_queue_position">%1$d / %2$d</string>
+    <string name="video_queue_next">Passer au suivant</string>
 </resources>

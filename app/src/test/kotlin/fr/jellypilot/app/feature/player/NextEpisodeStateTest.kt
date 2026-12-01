@@ -8,6 +8,17 @@ import org.junit.jupiter.api.Test
 
 class NextEpisodeStateTest {
     @Test
+    fun `random queue takes precedence over normal episode ordering`() {
+        val episode = MediaItem("episode", "Episode", MediaKind.Episode)
+        val film = MediaItem("film", "Film", MediaKind.Movie)
+        val state = PlayerUiState(isEnded = true, randomPlayback = true, nextEpisode = episode, nextVideo = film)
+        org.junit.jupiter.api.Assertions
+            .assertEquals(film, state.nextPlaybackItem)
+        assertTrue(state.canPlayNext)
+        assertFalse(state.copy(nextVideo = null).canPlayNext)
+    }
+
+    @Test
     fun `offers next episode only after current playback has ended`() {
         val next = MediaItem("next", "Episode", MediaKind.Episode)
         assertFalse(PlayerUiState(nextEpisode = next).canPlayNext)

@@ -45,6 +45,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import fr.jellypilot.app.domain.model.MediaItem as DomainMediaItem
 
 @Immutable
 data class PlayerAudioOption(
@@ -88,8 +89,16 @@ data class PlayerUiState(
     val playbackSpeed: Float = 1f,
     val playerError: PlayerErrorKind? = null,
     val nextEpisode: fr.jellypilot.app.domain.model.MediaItem? = null,
+    val randomPlayback: Boolean = false,
+    val queueId: String? = null,
+    val queueLoading: Boolean = false,
+    val queueError: AppError? = null,
+    val queuePosition: Int = 0,
+    val queueSize: Int = 0,
+    val nextVideo: fr.jellypilot.app.domain.model.MediaItem? = null,
 ) {
-    val canPlayNext: Boolean get() = isEnded && nextEpisode != null
+    val nextPlaybackItem: DomainMediaItem? get() = if (randomPlayback) nextVideo else nextEpisode
+    val canPlayNext: Boolean get() = isEnded && nextPlaybackItem != null
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -98,14 +107,16 @@ data class PlayerUiState(
 class PlayerViewModel
     @Inject
     constructor(
-        savedStateHandle: SavedStateHandle,
+        private val savedStateHandle: SavedStateHandle,
         @ApplicationContext private val context: Context,
         private val playbackRepository: PlaybackRepository,
         private val items: fr.jellypilot.app.data.repository.ItemRepository,
         private val reporter: PlaybackReporter,
-        sessionManager: SessionManager,
+        private val sessionManager: SessionManager,
+        private val settings: fr.jellypilot.app.core.datastore.SettingsDataStore,
     ) : ViewModel() {
         private val itemId: String = requireNotNull(savedStateHandle.get<String>("itemId"))
+        private val randomParentId: String? = savedStateHandle.get<String>("randomParentId")
         private val authHeaders: Map<String, String> =
             sessionManager.current()?.let { session ->
                 mapOf(
@@ -134,7 +145,7 @@ class PlayerViewModel
         private var watchedReported = false
         private var lastProgressReportAt = 0L
 
-        private val _state = MutableStateFlow(PlayerUiState())
+        private val _state = MutableStateFlow(PlayerUiState(randomPlayback = randomParentId != null))
         val state: StateFlow<PlayerUiState> = _state.asStateFlow()
         val mediaPlayer: Player get() = player
 
@@ -225,6 +236,14 @@ class PlayerViewModel
             stopAndRelease()
         }
 
+        fun takeNextPlaybackTarget(): Pair<String, String?>? {
+            if (released.get()) return null
+            val current = _state.value
+            val next = current.nextPlaybackItem ?: return null
+            finish()
+            return next.id to current.queueId
+        }
+
         fun onBufferTimeout() {
             if (released.get() || !_state.value.isBuffering) return
             player.playWhenReady = false
@@ -246,7 +265,7 @@ class PlayerViewModel
                             )
                         }
                         prepare(plan, plan.startMode, plan.startPositionMs)
-                        loadNextEpisode()
+                        if (randomParentId == null) loadNextEpisode()
                     }
                     is AppResult.Failure ->
                         setState {
@@ -301,6 +320,66 @@ class PlayerViewModel
             player.prepare()
             player.playWhenReady = true
         }
+
+        fun loadVideoQueue() {
+            if (randomParentId == null || _state.value.queueLoading) return
+            setState { it.copy(queueLoading = true, queueError = null) }
+            viewModelScope.launch {
+                when (val result = resolveVideoQueue()) {
+                    is AppResult.Success -> {
+                        val queue = result.data
+                        savedStateHandle["queueId"] = queue.id
+                        setState {
+                            it.copy(
+                                queueId = queue.id,
+                                queueLoading = false,
+                                queueError = null,
+                                queuePosition = queue.position(itemId),
+                                queueSize = queue.entries.size,
+                                nextVideo = queue.next(itemId),
+                            )
+                        }
+                    }
+                    is AppResult.Failure -> setState { it.copy(queueLoading = false, queueError = result.error) }
+                }
+            }
+        }
+
+        private suspend fun resolveVideoQueue(): AppResult<fr.jellypilot.app.core.playback.RandomVideoQueue> =
+            fr.jellypilot.app.core.network.runCatchingApi {
+                val session = sessionManager.require()
+                val owner = "${session.serverUrl}|${session.userId}"
+                val queueId = savedStateHandle.get<String>("queueId")
+                if (queueId != null) {
+                    val stored = settings.readVideoQueue()
+                    if (stored == null || !stored.matches(queueId, owner, itemId)) {
+                        return@runCatchingApi AppResult.Failure(AppError.NotFound)
+                    }
+                    return@runCatchingApi AppResult.Success(stored)
+                }
+                val options =
+                    fr.jellypilot.app.domain.model.LibraryOptions(
+                        favoritesOnly = savedStateHandle.get<Boolean>("favoritesOnly") ?: false,
+                        unplayedOnly = savedStateHandle.get<Boolean>("unplayedOnly") ?: false,
+                    )
+                when (val entries = items.videoQueue(requireNotNull(randomParentId), options)) {
+                    is AppResult.Success -> {
+                        val title = _state.value.plan?.title ?: itemId
+                        val first =
+                            entries.data.firstOrNull { it.id == itemId } ?: fr.jellypilot.app.domain.model.MediaItem(
+                                id = itemId,
+                                name = title,
+                                kind = fr.jellypilot.app.domain.model.MediaKind.Movie,
+                            )
+                        val queue =
+                            fr.jellypilot.app.core.playback.RandomVideoQueue
+                                .create(owner, first, entries.data)
+                        settings.saveVideoQueue(queue)
+                        AppResult.Success(queue)
+                    }
+                    is AppResult.Failure -> entries
+                }
+            }
 
         private fun loadNextEpisode() {
             viewModelScope.launch {
@@ -555,6 +634,7 @@ class PlayerViewModel
             player.playWhenReady = true
             startTicker()
             loadPlan()
+            loadVideoQueue()
         }
 
         private fun canFallback(plan: PlaybackPlan?): Boolean =

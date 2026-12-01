@@ -6,11 +6,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import fr.jellypilot.app.core.datastore.AppSettings
 import fr.jellypilot.app.core.datastore.SettingsDataStore
 import fr.jellypilot.app.core.designsystem.theme.JellyPilotTheme
 import fr.jellypilot.app.core.navigation.JellyPilotNavHost
+import fr.jellypilot.app.core.security.SessionManager
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -18,9 +21,21 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
 
+    @Inject
+    lateinit var sessionManager: SessionManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            // A restored NavHost can reopen a protected screen without going through Splash.
+            // Restore credentials before its ViewModels capture authentication headers.
+            if (sessionManager.current() == null) sessionManager.restore()
+            showContent()
+        }
+    }
+
+    private fun showContent() {
         setContent {
             val settings by settingsDataStore.settings.collectAsStateWithLifecycle(
                 initialValue = AppSettings(),

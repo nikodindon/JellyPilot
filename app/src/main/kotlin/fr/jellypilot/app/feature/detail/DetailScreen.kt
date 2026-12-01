@@ -71,7 +71,7 @@ fun DetailScreen(
     onOpenDetail: (String) -> Unit,
     onPlay: (String) -> Unit,
     onPlayMusic: (String) -> Unit,
-    onPlayRandom: (MediaItem) -> Unit,
+    onPlayRandom: (fr.jellypilot.app.domain.model.RandomPlaybackSelection) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
@@ -79,7 +79,12 @@ fun DetailScreen(
     androidx.compose.runtime.LaunchedEffect(state.randomItem) {
         state.randomItem?.let {
             viewModel.consumeRandom()
-            onPlayRandom(it)
+            state.item?.let { parent ->
+                onPlayRandom(
+                    fr.jellypilot.app.domain.model
+                        .RandomPlaybackSelection(it, parent.id),
+                )
+            }
         }
     }
 
