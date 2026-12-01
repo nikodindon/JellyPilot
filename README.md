@@ -32,6 +32,8 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
 | Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
 | Musique | Lecture MP3 directe, file d’album modifiable, aléatoire/répétition, mini-lecteur, service en arrière-plan, notification et commandes système |
+
+La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Lancée depuis un album, elle reste limitée à cet album. Le bouton suivant parcourt cette même file en mode aléatoire.
 | Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
 
 Les profils vidéo limités demandent un **transcodage côté serveur**, audio compris. Leur disponibilité dépend des droits Jellyfin et des capacités du serveur. « Original/automatique » laisse Jellyfin négocier le flux ; ce n’est pas une mesure automatique du débit réseau.

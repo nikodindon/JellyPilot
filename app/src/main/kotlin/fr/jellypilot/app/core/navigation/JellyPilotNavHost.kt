@@ -207,7 +207,15 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 private fun NavHostController.navigateRandomItem(selection: fr.jellypilot.app.domain.model.RandomPlaybackSelection) {
     val item = selection.item
     if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
-        navigate(MusicRoute(item.id, shuffle = true))
+        navigate(
+            MusicRoute(
+                item.id,
+                shuffle = true,
+                randomParentId = selection.parentId,
+                favoritesOnly = selection.options.favoritesOnly,
+                unplayedOnly = selection.options.unplayedOnly,
+            ),
+        )
     } else {
         navigate(
             PlayerRoute(

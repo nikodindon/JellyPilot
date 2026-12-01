@@ -47,4 +47,7 @@ data class PlayerRoute(
 data class MusicRoute(
     val itemId: String,
     val shuffle: Boolean = false,
+    val randomParentId: String? = null,
+    val favoritesOnly: Boolean = false,
+    val unplayedOnly: Boolean = false,
 )

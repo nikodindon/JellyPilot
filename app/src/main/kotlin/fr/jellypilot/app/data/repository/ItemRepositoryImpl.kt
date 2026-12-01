@@ -44,6 +44,18 @@ class ItemRepositoryImpl
             parentId: String,
             options: fr.jellypilot.app.domain.model.LibraryOptions,
         ): AppResult<List<MediaItem>> =
+            playableQueue(parentId, options, listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE))
+
+        override suspend fun musicQueue(
+            parentId: String,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
+        ): AppResult<List<MediaItem>> = playableQueue(parentId, options, listOf(BaseItemKind.AUDIO))
+
+        private suspend fun playableQueue(
+            parentId: String,
+            options: fr.jellypilot.app.domain.model.LibraryOptions,
+            kinds: List<BaseItemKind>,
+        ): AppResult<List<MediaItem>> =
             withContext(io) {
                 runCatchingApi {
                     val session = sessionManager.require()
@@ -57,7 +69,8 @@ class ItemRepositoryImpl
                                     userId = UUID.fromString(session.userId),
                                     parentId = UUID.fromString(parentId),
                                     recursive = true,
-                                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                                    includeItemTypes = kinds,
+                                    fields = rowFields,
                                     sortBy = listOf(org.jellyfin.sdk.model.api.ItemSortBy.SORT_NAME),
                                     startIndex = start,
                                     limit = CHILDREN_PAGE_SIZE,

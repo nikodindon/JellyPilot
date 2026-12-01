@@ -34,6 +34,12 @@ class MusicViewModel
     ) : ViewModel() {
         private val itemId = requireNotNull(savedStateHandle.get<String>("itemId"))
         private val shuffle = savedStateHandle.get<Boolean>("shuffle") ?: false
+        private val randomParentId = savedStateHandle.get<String>("randomParentId")
+        private val randomOptions =
+            fr.jellypilot.app.domain.model.LibraryOptions(
+                favoritesOnly = savedStateHandle.get<Boolean>("favoritesOnly") ?: false,
+                unplayedOnly = savedStateHandle.get<Boolean>("unplayedOnly") ?: false,
+            )
         private val _controller = MutableStateFlow<MediaController?>(null)
         val controller = _controller.asStateFlow()
         private val _error = MutableStateFlow(false)
@@ -63,7 +69,6 @@ class MusicViewModel
         private fun load(player: MediaController) {
             if (itemId.isBlank()) return
             _loading.value = true
-            if (shuffle) player.shuffleModeEnabled = true
             viewModelScope.launch {
                 val result = repository.detail(itemId)
                 if (result !is AppResult.Success) {
@@ -81,7 +86,17 @@ class MusicViewModel
                     } else {
                         parent?.let { (repository.detail(it) as? AppResult.Success)?.data }
                     }
-                val children = parent?.let { repository.children(it) }
+                val children =
+                    if (randomParentId != null) {
+                        repository.musicQueue(randomParentId, randomOptions)
+                    } else {
+                        parent?.let { repository.children(it) }
+                    }
+                if (randomParentId != null && children !is AppResult.Success) {
+                    _error.value = true
+                    _loading.value = false
+                    return@launch
+                }
                 val tracks =
                     (children as? AppResult.Success)
                         ?.data
@@ -93,10 +108,11 @@ class MusicViewModel
                     _loading.value = false
                     return@launch
                 }
-                if (player.currentMediaItem?.mediaId == itemId) {
+                if (randomParentId == null && player.currentMediaItem?.mediaId == itemId) {
                     _loading.value = false
                     return@launch
                 }
+                player.shuffleModeEnabled = shuffle
                 player.setMediaItems(
                     tracks.map { track ->
                         val uri =
@@ -118,8 +134,12 @@ class MusicViewModel
                                     .Builder()
                                     .setTitle(track.name)
                                     .setArtist(track.artist)
-                                    .setArtworkUri((track.posterUrl ?: album?.posterUrl)?.let(Uri::parse))
-                                    .setAlbumTitle(album?.name)
+                                    .setArtworkUri(
+                                        (
+                                            track.posterUrl
+                                                ?: album?.takeIf { it.id == track.albumId }?.posterUrl
+                                        )?.let(Uri::parse),
+                                    ).setAlbumTitle(album?.takeIf { it.id == track.albumId }?.name)
                                     .setExtras(
                                         android.os.Bundle().apply {
                                             putLong(
