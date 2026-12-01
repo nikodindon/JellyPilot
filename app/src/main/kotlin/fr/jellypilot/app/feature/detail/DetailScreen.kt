@@ -198,14 +198,20 @@ private fun DetailContent(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text =
-                            stringResource(
-                                if ((item.progress ?: 0f) > 0f) R.string.action_resume else R.string.action_play,
-                            ),
+                        text = detailPlayLabel(item),
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
             }
+        }
+        item(key = "user-actions") {
+            DetailUserActions(
+                item,
+                childrenState,
+                onFavorite = { onToggleUserData(DetailAction.Favorite) },
+                onPlayed = { onToggleUserData(DetailAction.Played) },
+                onRandom = { onToggleUserData(DetailAction.Random) },
+            )
         }
         if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Series ||
             item.kind == fr.jellypilot.app.domain.model.MediaKind.Season ||
@@ -231,21 +237,6 @@ private fun DetailContent(
                                 },
                             ),
                     )
-                    TextButton(
-                        onClick = { onToggleUserData(DetailAction.Random) },
-                        enabled = !childrenState.randomLoading,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (childrenState.randomLoading) R.string.random_loading else R.string.random_play,
-                            ),
-                        )
-                    }
-                    if (childrenState.actionError !=
-                        null
-                    ) {
-                        Text(stringResource(R.string.random_error), color = MaterialTheme.colorScheme.error)
-                    }
                     if (childrenState.childrenLoading) CircularProgressIndicator()
                     if (childrenState.childrenError !=
                         null
@@ -261,60 +252,15 @@ private fun DetailContent(
                 }
             }
             items(childrenState.children, key = { "child-${it.id}" }) { child ->
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-                    TextButton(onClick = { onOpenDetail(child.id) }) {
-                        Text(listOfNotNull(child.indexNumber?.toString(), child.name).joinToString(" · "))
+                DetailChildCard(child, onOpen = { onOpenDetail(child.id) }, onPlay = {
+                    if (child.kind ==
+                        fr.jellypilot.app.domain.model.MediaKind.Audio
+                    ) {
+                        onPlayMusic(child.id)
+                    } else {
+                        onPlayEpisode(child.id)
                     }
-                    if (child.isPlayable || child.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
-                        Text(child.overview.orEmpty(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Button(onClick = {
-                            if (child.kind ==
-                                fr.jellypilot.app.domain.model.MediaKind.Audio
-                            ) {
-                                onPlayMusic(child.id)
-                            } else {
-                                onPlayEpisode(child.id)
-                            }
-                        }) {
-                            Text(
-                                stringResource(
-                                    if ((child.progress ?: 0f) >
-                                        0f
-                                    ) {
-                                        R.string.action_resume
-                                    } else {
-                                        R.string.action_play
-                                    },
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "user-actions") {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                TextButton(onClick = { onToggleUserData(DetailAction.Favorite) }, enabled = !childrenState.updating) {
-                    Text(
-                        stringResource(
-                            if (item.favorite) R.string.detail_remove_favorite else R.string.detail_add_favorite,
-                        ),
-                    )
-                }
-                if (item.isPlayable) {
-                    TextButton(onClick = { onToggleUserData(DetailAction.Played) }, enabled = !childrenState.updating) {
-                        Text(
-                            stringResource(
-                                if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played,
-                            ),
-                        )
-                    }
-                }
-                if (childrenState.actionError !=
-                    null
-                ) {
-                    Text(stringResource(R.string.detail_action_error), color = MaterialTheme.colorScheme.error)
-                }
+                })
             }
         }
         item(key = "genres") {
@@ -372,6 +318,7 @@ private fun DetailContent(
                                 title = similarItem.name,
                                 imageUrl = similarItem.posterUrl,
                                 subtitle = similarItem.year?.toString(),
+                                squareArtwork = similarItem.kind == fr.jellypilot.app.domain.model.MediaKind.Album,
                                 onClick = { onOpenDetail(similarItem.id) },
                             )
                         }
@@ -432,7 +379,7 @@ private fun DetailHeader(
                 modifier =
                     Modifier
                         .width(112.dp)
-                        .aspectRatio(2f / 3f)
+                        .aspectRatio(if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Album) 1f else 2f / 3f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {

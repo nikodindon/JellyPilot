@@ -18,6 +18,31 @@ class RandomVideoQueueTest {
     private val film = MediaItem("film", "Film", MediaKind.Movie)
 
     @Test
+    fun `edits only upcoming videos and keeps consumed prefix unchanged`() {
+        val last = first.copy(id = "last")
+        val queue = RandomVideoQueue("queue", "owner", listOf(first, episode, film, last))
+        val moved = queue.moveUpcoming(episode.id, last.id, -1)
+        assertEquals(listOf(first, episode, last, film), moved.entries)
+        assertEquals(last, moved.next(episode.id))
+        assertEquals(listOf(first, episode, film), moved.removeUpcoming(episode.id, last.id).entries)
+        assertEquals(queue, queue.removeUpcoming(episode.id, first.id))
+        assertEquals(queue, queue.removeUpcoming(episode.id, episode.id))
+        assertEquals(queue, queue.moveUpcoming(episode.id, film.id, -1))
+        assertEquals(queue, queue.moveUpcoming(episode.id, last.id, 1))
+        assertEquals(queue, queue.removeUpcoming("missing", film.id))
+        assertEquals(queue, queue.moveUpcoming(episode.id, "missing", 1))
+    }
+
+    @Test
+    fun `removing last upcoming video ends the queue`() {
+        val queue = RandomVideoQueue("queue", "owner", listOf(first, episode))
+        val edited = queue.removeUpcoming(first.id, episode.id)
+        assertNull(edited.next(first.id))
+        assertEquals(1, edited.position(first.id))
+        assertEquals(queue.id, edited.id)
+    }
+
+    @Test
     fun `keeps chosen item first and shuffles every remaining video exactly once`() {
         val queue =
             RandomVideoQueue.create(

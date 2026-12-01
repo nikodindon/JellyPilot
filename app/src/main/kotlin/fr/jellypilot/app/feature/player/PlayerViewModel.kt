@@ -29,6 +29,7 @@ import fr.jellypilot.app.core.common.AppResult
 import fr.jellypilot.app.core.network.ImageUrls
 import fr.jellypilot.app.core.playback.ExternalSubtitleRenderersFactory
 import fr.jellypilot.app.core.playback.PlaybackMath
+import fr.jellypilot.app.core.playback.RandomVideoQueue
 import fr.jellypilot.app.core.security.SessionManager
 import fr.jellypilot.app.data.repository.PlaybackReporter
 import fr.jellypilot.app.data.repository.PlaybackRepository
@@ -96,9 +97,12 @@ data class PlayerUiState(
     val queuePosition: Int = 0,
     val queueSize: Int = 0,
     val nextVideo: fr.jellypilot.app.domain.model.MediaItem? = null,
+    val queueEntries: List<DomainMediaItem> = emptyList(),
+    val queueEditing: Boolean = false,
+    val queueEditError: Boolean = false,
 ) {
     val nextPlaybackItem: DomainMediaItem? get() = if (randomPlayback) nextVideo else nextEpisode
-    val canPlayNext: Boolean get() = isEnded && nextPlaybackItem != null
+    val canPlayNext: Boolean get() = isEnded && nextPlaybackItem != null && !queueEditing
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -237,7 +241,7 @@ class PlayerViewModel
         }
 
         fun takeNextPlaybackTarget(): Pair<String, String?>? {
-            if (released.get()) return null
+            if (released.get() || _state.value.queueEditing) return null
             val current = _state.value
             val next = current.nextPlaybackItem ?: return null
             finish()
@@ -336,11 +340,53 @@ class PlayerViewModel
                                 queueError = null,
                                 queuePosition = queue.position(itemId),
                                 queueSize = queue.entries.size,
+                                queueEntries = queue.entries,
                                 nextVideo = queue.next(itemId),
                             )
                         }
                     }
                     is AppResult.Failure -> setState { it.copy(queueLoading = false, queueError = result.error) }
+                }
+            }
+        }
+
+        fun removeQueuedVideo(id: String) = editQueue { it.removeUpcoming(itemId, id) }
+
+        fun moveQueuedVideo(
+            id: String,
+            delta: Int,
+        ) = editQueue { it.moveUpcoming(itemId, id, delta) }
+
+        private fun editQueue(transform: (RandomVideoQueue) -> RandomVideoQueue) {
+            val queueId = _state.value.queueId ?: return
+            if (_state.value.queueEditing || released.get()) return
+            setState { it.copy(queueEditing = true, queueEditError = false) }
+            viewModelScope.launch {
+                val result =
+                    fr.jellypilot.app.core.network.runCatchingApi {
+                        val session = sessionManager.require()
+                        val queue = settings.readVideoQueue()
+                        if (queue == null ||
+                            !queue.matches(queueId, "${session.serverUrl}|${session.userId}", itemId)
+                        ) {
+                            return@runCatchingApi AppResult.Failure(AppError.NotFound)
+                        }
+                        val updated = transform(queue)
+                        settings.saveVideoQueue(updated)
+                        AppResult.Success(updated)
+                    }
+                when (result) {
+                    is AppResult.Success ->
+                        setState {
+                            it.copy(
+                                queueEditing = false,
+                                queueEditError = false,
+                                queueEntries = result.data.entries,
+                                queueSize = result.data.entries.size,
+                                nextVideo = result.data.next(itemId),
+                            )
+                        }
+                    is AppResult.Failure -> setState { it.copy(queueEditing = false, queueEditError = true) }
                 }
             }
         }

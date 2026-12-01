@@ -19,6 +19,31 @@ data class RandomVideoQueue(
 
     fun position(currentId: String): Int = entries.indexOfFirst { it.id == currentId } + 1
 
+    fun removeUpcoming(
+        currentId: String,
+        itemId: String,
+    ): RandomVideoQueue {
+        val current = entries.indexOfFirst { it.id == currentId }
+        val target = entries.indexOfFirst { it.id == itemId }
+        if (current < 0 || target <= current) return this
+        return copy(entries = entries.filterNot { it.id == itemId })
+    }
+
+    fun moveUpcoming(
+        currentId: String,
+        itemId: String,
+        delta: Int,
+    ): RandomVideoQueue {
+        val current = entries.indexOfFirst { it.id == currentId }
+        val from = entries.indexOfFirst { it.id == itemId }
+        val to = from + delta
+        if (current < 0 || from <= current) return this
+        if (to <= current || to !in entries.indices) return this
+        val updated = entries.toMutableList()
+        updated.add(to, updated.removeAt(from))
+        return copy(entries = updated)
+    }
+
     fun matches(
         queueId: String,
         sessionOwner: String,

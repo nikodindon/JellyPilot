@@ -36,6 +36,7 @@ fun mediaKindLabel(kind: MediaKind): String =
 
 @Composable
 fun episodeLabel(item: MediaItem): String? {
+    if (item.kind != MediaKind.Episode) return null
     val index = item.indexNumber
     val season = item.parentIndexNumber
     return if (index != null && season != null) {

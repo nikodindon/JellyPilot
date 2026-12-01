@@ -1,0 +1,120 @@
+package fr.jellypilot.app
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fr.jellypilot.app.core.designsystem.component.PlaybackQueueRow
+import fr.jellypilot.app.core.designsystem.theme.JellyPilotTheme
+import fr.jellypilot.app.core.designsystem.theme.ThemeMode
+import fr.jellypilot.app.domain.model.LibraryOptions
+import fr.jellypilot.app.domain.model.LibrarySort
+import fr.jellypilot.app.domain.model.MediaItem
+import fr.jellypilot.app.domain.model.MediaKind
+import fr.jellypilot.app.feature.detail.DetailChildCard
+import fr.jellypilot.app.feature.library.LibraryFiltersSheet
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class UiPolishTest {
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun text(id: Int) = composeRule.activity.getString(id)
+
+    @Test
+    fun filtersRemainUsableWithLargeFont() {
+        var result: LibraryOptions? = null
+        composeRule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit
+                        .Density(density.density, 1.5f),
+            ) {
+                JellyPilotTheme { LibraryFiltersSheet(LibraryOptions(), {}, { result = it }) }
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.library_sort_name)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.filters_apply)).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(LibrarySort.Name, result?.sort) }
+    }
+
+    @Test
+    fun filtersApplyOnlyWhenConfirmed() {
+        var result: LibraryOptions? = null
+        composeRule.setContent { JellyPilotTheme { LibraryFiltersSheet(LibraryOptions(), {}, { result = it }) } }
+        composeRule.onNodeWithText(text(R.string.library_sort_name)).performClick()
+        composeRule.onNodeWithText(text(R.string.library_favorites)).performClick()
+        assertEquals(null, result)
+        composeRule.onNodeWithText(text(R.string.filters_apply)).performClick()
+        composeRule.runOnIdle { assertEquals(LibraryOptions(sort = LibrarySort.Name, favoritesOnly = true), result) }
+    }
+
+    @Test
+    fun filtersResetBeforeApplying() {
+        var result: LibraryOptions? = null
+        composeRule.setContent {
+            JellyPilotTheme {
+                LibraryFiltersSheet(LibraryOptions(favoritesOnly = true, unplayedOnly = true), {}, {
+                    result =
+                        it
+                })
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.filters_reset)).performClick()
+        composeRule.onNodeWithText(text(R.string.filters_apply)).performClick()
+        composeRule.runOnIdle { assertEquals(LibraryOptions(), result) }
+    }
+
+    @Test
+    fun queueMenuMovesAndRemovesAnItem() {
+        var moves = 0
+        var removals = 0
+        composeRule.setContent {
+            JellyPilotTheme(themeMode = ThemeMode.Light) {
+                PlaybackQueueRow("Track", "Artist", 2, false, {}, {}, { moves++ }, { removals++ })
+            }
+        }
+        val options = composeRule.activity.getString(R.string.queue_options, "Track")
+        composeRule.onNodeWithContentDescription(options).performClick()
+        composeRule.onNodeWithText(text(R.string.queue_move_down)).performClick()
+        composeRule.runOnIdle { assertEquals(1, moves) }
+        composeRule.onNodeWithContentDescription(options).performClick()
+        composeRule.onNodeWithText(text(R.string.queue_remove)).performClick()
+        composeRule.runOnIdle { assertEquals(1, removals) }
+    }
+
+    @Test
+    fun episodePlayDoesNotOpenTheDetailAndTrackDoesNotShowEpisodeNumber() {
+        var opens = 0
+        var plays = 0
+        val track =
+            MediaItem(
+                "track",
+                "Track",
+                MediaKind.Audio,
+                indexNumber = 1,
+                parentIndexNumber = 1,
+                runtimeTicks = 1200000000L,
+            )
+        composeRule.setContent { JellyPilotTheme { DetailChildCard(track, { opens++ }, { plays++ }) } }
+        composeRule.onNodeWithText("Track").assertIsDisplayed()
+        composeRule.onAllNodesWithText("S01 E01", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(text(R.string.action_play)).performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, plays)
+            assertEquals(0, opens)
+        }
+        composeRule.onNodeWithText("Track").performClick()
+        composeRule.runOnIdle { assertEquals(1, opens) }
+    }
+}

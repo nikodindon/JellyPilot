@@ -328,6 +328,8 @@ Règles : toujours paginer (`startIndex`/`limit`), ne demander que les `fields` 
 - UI : tests Compose sur parcours critiques (login → accueil → lecture).
 - Intégration : tests contre un **serveur Jellyfin de test** (docker ou instance dédiée) ou MockWebServer.
 - CI GitHub Actions : `./gradlew ktlintCheck detekt testDebugUnitTest assembleDebug` sur chaque PR.
+- Références visuelles et checklist de revue : [`docs/design/reference/`](docs/design/reference/).
+- Tests UI sur téléphone sans désinstaller l’app : `scripts/test-device-ui.sh <adb-serial>`.
 - Conventional Commits, branches `main` (stable) / `dev`.
 
 ## 13. Environnement de dev

@@ -38,6 +38,8 @@ class MusicViewModel
         val controller = _controller.asStateFlow()
         private val _error = MutableStateFlow(false)
         val error = _error.asStateFlow()
+        private val _loading = MutableStateFlow(itemId.isNotBlank())
+        val loading = _loading.asStateFlow()
         private val future =
             MediaController
                 .Builder(
@@ -51,21 +53,34 @@ class MusicViewModel
                     .onSuccess {
                         _controller.value = it
                         load(it)
-                    }.onFailure { _error.value = true }
+                    }.onFailure {
+                        _error.value = true
+                        _loading.value = false
+                    }
             }, ContextCompat.getMainExecutor(context))
         }
 
         private fun load(player: MediaController) {
             if (itemId.isBlank()) return
+            _loading.value = true
             if (shuffle) player.shuffleModeEnabled = true
             viewModelScope.launch {
                 val result = repository.detail(itemId)
                 if (result !is AppResult.Success) {
                     _error.value = true
+                    _loading.value = false
                     return@launch
                 }
                 val selected = result.data
                 val parent = if (selected.kind == MediaKind.Album) selected.id else selected.albumId
+                val album =
+                    if (selected.kind ==
+                        MediaKind.Album
+                    ) {
+                        selected
+                    } else {
+                        parent?.let { (repository.detail(it) as? AppResult.Success)?.data }
+                    }
                 val children = parent?.let { repository.children(it) }
                 val tracks =
                     (children as? AppResult.Success)
@@ -75,9 +90,13 @@ class MusicViewModel
                 val session = sessions.current()
                 if (session == null || tracks.isEmpty()) {
                     _error.value = true
+                    _loading.value = false
                     return@launch
                 }
-                if (player.currentMediaItem?.mediaId == itemId) return@launch
+                if (player.currentMediaItem?.mediaId == itemId) {
+                    _loading.value = false
+                    return@launch
+                }
                 player.setMediaItems(
                     tracks.map { track ->
                         val uri =
@@ -99,8 +118,17 @@ class MusicViewModel
                                     .Builder()
                                     .setTitle(track.name)
                                     .setArtist(track.artist)
-                                    .setArtworkUri(track.posterUrl?.let(Uri::parse))
-                                    .build(),
+                                    .setArtworkUri((track.posterUrl ?: album?.posterUrl)?.let(Uri::parse))
+                                    .setAlbumTitle(album?.name)
+                                    .setExtras(
+                                        android.os.Bundle().apply {
+                                            putLong(
+                                                "durationMs",
+                                                fr.jellypilot.app.core.playback.PlaybackMath
+                                                    .ticksToMs(track.runtimeTicks),
+                                            )
+                                        },
+                                    ).build(),
                             ).build()
                     },
                     tracks.indexOfFirst { it.id == itemId }.coerceAtLeast(0),
@@ -108,6 +136,19 @@ class MusicViewModel
                 )
                 player.prepare()
                 player.play()
+                _loading.value = false
+            }
+        }
+
+        fun retry() {
+            _error.value = false
+            _controller.value?.let {
+                if (it.playerError != null) {
+                    it.prepare()
+                    it.play()
+                } else {
+                    load(it)
+                }
             }
         }
 

@@ -2,12 +2,14 @@ package fr.jellypilot.app.feature.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,20 +19,25 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +60,7 @@ fun LibraryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.randomItem) {
         state.randomItem?.let {
             viewModel.consumeRandom()
@@ -78,10 +86,7 @@ fun LibraryScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            JsonHeader(
-                title = stringResource(R.string.library_title),
-                count = if (items.itemCount > 0) items.itemCount else null,
-            )
+            Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineMedium)
         }
 
         if (state.libraries.size > 1) {
@@ -100,37 +105,35 @@ fun LibraryScreen(
             }
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(fr.jellypilot.app.domain.model.LibrarySort.entries) { sort ->
-                val label =
-                    when (sort) {
-                        fr.jellypilot.app.domain.model.LibrarySort.Recent -> R.string.library_sort_recent
-                        fr.jellypilot.app.domain.model.LibrarySort.Name -> R.string.library_sort_name
-                        fr.jellypilot.app.domain.model.LibrarySort.Year -> R.string.library_sort_year
-                        fr.jellypilot.app.domain.model.LibrarySort.Rating -> R.string.library_sort_rating
-                    }
-                FilterChip(selected = state.options.sort == sort, onClick = {
-                    viewModel.setOptions(state.options.copy(sort = sort))
-                }, label = { Text(stringResource(label)) })
+        FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.Tune, contentDescription = null)
+                Text(stringResource(R.string.library_filters_short), modifier = Modifier.padding(start = 8.dp))
             }
-            item {
-                FilterChip(selected = state.options.favoritesOnly, onClick = {
-                    viewModel.setOptions(state.options.copy(favoritesOnly = !state.options.favoritesOnly))
-                }, label = { Text(stringResource(R.string.library_favorites)) })
-            }
-            item {
-                FilterChip(selected = state.options.unplayedOnly, onClick = {
-                    viewModel.setOptions(state.options.copy(unplayedOnly = !state.options.unplayedOnly))
-                }, label = { Text(stringResource(R.string.library_unplayed)) })
+            TextButton(
+                onClick = viewModel::playRandom,
+                enabled = state.selected != null && !state.randomLoading,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                Text(
+                    stringResource(if (state.randomLoading) R.string.random_loading else R.string.random_play),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         }
-
-        TextButton(onClick = viewModel::playRandom, enabled = state.selected != null && !state.randomLoading) {
-            Text(stringResource(if (state.randomLoading) R.string.random_loading else R.string.random_play))
-        }
+        val summary =
+            listOfNotNull(
+                stringResource(librarySortLabel(state.options.sort)),
+                stringResource(R.string.library_favorites).takeIf { state.options.favoritesOnly },
+                stringResource(R.string.library_unplayed).takeIf { state.options.unplayedOnly },
+            ).joinToString(" · ")
+        Text(
+            summary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
         if (state.randomError != null) {
             Text(
                 stringResource(
@@ -159,28 +162,21 @@ fun LibraryScreen(
                 LibraryGrid(
                     pagingItems = items,
                     onOpenDetail = onOpenDetail,
+                    filtersActive = state.options.favoritesOnly || state.options.unplayedOnly,
+                    onResetFilters = {
+                        viewModel.setOptions(
+                            fr.jellypilot.app.domain.model
+                                .LibraryOptions(),
+                        )
+                    },
                 )
         }
     }
-}
-
-@Composable
-private fun JsonHeader(
-    title: String,
-    count: Int?,
-) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        if (count != null) {
-            Text(
-                text = pluralStringResource(R.plurals.library_item_count, count, count),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    if (showFilters) {
+        LibraryFiltersSheet(initial = state.options, onDismiss = { showFilters = false }, onApply = {
+            viewModel.setOptions(it)
+            showFilters = false
+        })
     }
 }
 
@@ -188,6 +184,8 @@ private fun JsonHeader(
 private fun LibraryGrid(
     pagingItems: androidx.paging.compose.LazyPagingItems<fr.jellypilot.app.domain.model.MediaItem>,
     onOpenDetail: (String) -> Unit,
+    filtersActive: Boolean,
+    onResetFilters: () -> Unit,
 ) {
     val refresh = pagingItems.loadState.refresh
     when {
@@ -200,8 +198,13 @@ private fun LibraryGrid(
         pagingItems.itemCount == 0 ->
             EmptyState(
                 icon = Icons.Rounded.VideoLibrary,
-                title = stringResource(R.string.library_empty_title),
-                message = stringResource(R.string.library_empty_body),
+                title = stringResource(if (filtersActive) R.string.search_empty else R.string.library_empty_title),
+                message =
+                    stringResource(
+                        if (filtersActive) R.string.library_filtered_empty else R.string.library_empty_body,
+                    ),
+                actionLabel = if (filtersActive) stringResource(R.string.filters_reset) else null,
+                onAction = onResetFilters,
             )
         else ->
             LazyVerticalGrid(
@@ -222,6 +225,9 @@ private fun LibraryGrid(
                         subtitle = item.year?.toString(),
                         progress = item.progress,
                         width = null,
+                        squareArtwork =
+                            item.kind == fr.jellypilot.app.domain.model.MediaKind.Album ||
+                                item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio,
                         onClick = { onOpenDetail(item.id) },
                     )
                 }

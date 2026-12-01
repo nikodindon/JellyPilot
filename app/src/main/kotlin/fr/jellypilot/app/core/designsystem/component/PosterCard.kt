@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +47,7 @@ fun PosterCard(
     progress: Float? = null,
     width: Int? = 132,
     imageContentDescription: String? = null,
+    squareArtwork: Boolean = false,
 ) {
     Column(
         modifier =
@@ -58,19 +60,21 @@ fun PosterCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .aspectRatio(2f / 3f)
+                    .aspectRatio(if (squareArtwork) 1f else 2f / 3f)
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             AsyncImage(
                 model = imageUrl,
-                contentDescription = imageContentDescription ?: stringResource(R.string.cd_poster, title),
+                contentDescription =
+                    imageContentDescription
+                        ?: stringResource(if (squareArtwork) R.string.cd_album_art else R.string.cd_poster, title),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
             if (imageUrl.isNullOrBlank()) {
                 Icon(
-                    imageVector = Icons.Rounded.Movie,
+                    imageVector = if (squareArtwork) Icons.Rounded.Album else Icons.Rounded.Movie,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier =

@@ -48,11 +48,17 @@ Quality gates:
 
 ```bash
 ./gradlew ktlintCheck detekt testDebugUnitTest
-./gradlew connectedDebugAndroidTest   # device must be awake and unlocked
+scripts/test-device-ui.sh <adb-serial>   # device must be awake and unlocked
 ```
 
 On this machine, builds occasionally compete with the Jellyfin server for memory. If the Gradle daemon dies, run
 `./gradlew --stop`, check `free -h`, and retry; builds are deliberately serialized.
+
+Use the device-test script on a personal development phone: it installs APKs with `adb install -r` and runs the
+instrumentation runner directly, without uninstalling the app afterwards. Gradle's `connectedDebugAndroidTest`
+cleanup removed the app and its local configuration during testing; reserve that path for disposable devices.
+The script checks the instrumentation summary and fails if the runner does not report success. The direct-runner
+path was verified with an identical preferences-file digest before and after the six instrumented tests.
 
 ## Network caveat during testing
 

@@ -92,7 +92,7 @@ import fr.jellypilot.app.domain.model.PlaybackMode
 import fr.jellypilot.app.domain.model.PlaybackPlan
 import kotlinx.coroutines.delay
 
-private enum class PlayerSheet { Audio, Subtitles, Speed }
+private enum class PlayerSheet { Audio, Subtitles, Speed, Queue }
 
 private const val BUFFER_TIMEOUT_MS = 60_000L
 private const val NEXT_EPISODE_SECONDS = 10
@@ -288,10 +288,11 @@ fun PlayerScreen(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp),
             onNext = { playNextVideo(viewModel, onPlayNext) },
             onRetry = viewModel::loadVideoQueue,
+            onOpen = { activeSheet = PlayerSheet.Queue },
         )
     }
 
-    if (state.canPlayNext && !nextCancelled) {
+    if (shouldOfferNextPlayback(state, nextCancelled, activeSheet != null)) {
         NextEpisodeDialog(
             title = state.nextPlaybackItem!!.name,
             randomPlayback = state.randomPlayback,
@@ -327,6 +328,8 @@ fun PlayerScreen(
                 activeSheet = null
                 controlsVisible = true
             },
+            onMoveVideo = viewModel::moveQueuedVideo,
+            onRemoveVideo = viewModel::removeQueuedVideo,
         )
     }
 }
@@ -489,7 +492,7 @@ private fun PlayerControls(
                     .padding(bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            VideoQueueControls(state, onQueueNext, onQueueRetry)
+            VideoQueueControls(state, onQueueNext, onQueueRetry, onOpen = { onOpenSheet(PlayerSheet.Queue) })
             Slider(
                 value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
                 onValueChange = { onScrub(it.toLong()) },
@@ -727,7 +730,13 @@ private fun PlayerOptionsSheet(
     onSelectSubtitle: (PlayerSubtitleOption) -> Unit,
     onDisableSubtitles: () -> Unit,
     onSelectSpeed: (Float) -> Unit,
+    onMoveVideo: (String, Int) -> Unit,
+    onRemoveVideo: (String) -> Unit,
 ) {
+    if (sheet == PlayerSheet.Queue) {
+        VideoQueueSheet(state, onDismiss, onMoveVideo, onRemoveVideo)
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -749,6 +758,7 @@ private fun PlayerOptionsSheet(
                             PlayerSheet.Audio -> R.string.player_audio_title
                             PlayerSheet.Subtitles -> R.string.player_subtitles_title
                             PlayerSheet.Speed -> R.string.player_speed_title
+                            PlayerSheet.Queue -> R.string.video_queue_title
                         },
                     ),
                 style = MaterialTheme.typography.titleLarge,
@@ -797,6 +807,7 @@ private fun PlayerOptionsSheet(
                             onClick = { onSelectSpeed(speed) },
                         )
                     }
+                PlayerSheet.Queue -> Unit
             }
         }
     }

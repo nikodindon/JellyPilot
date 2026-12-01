@@ -147,7 +147,26 @@ and full automatic episode-chain device verification remain follow-up work.
 
 ## Testing
 
+### UI polish and queue editing
+
+- Music uses a square artwork panel with a placeholder and a subtle backdrop tint sampled from the artwork,
+  icon-based transport controls, buffered/loading/error states and an editable queue sheet. Scrubbing commits a
+  single seek when the gesture ends. The mini-player includes artwork, artist, progress, play/pause and next.
+- Music queue removal/reordering uses Media3 playlist commands without rebuilding the player. The selected track
+  is highlighted. While shuffle is active, the sheet identifies album order and offers to disable shuffle before
+  reordering. Removing a queue item never deletes server media.
+- Video queue editing is restricted to future entries. Changes retain the queue id and consumed prefix, persist
+  before enabling next playback, and update the next target. Countdown is deferred while a sheet is open or an
+  edit is being saved. Current/past entries cannot be removed or moved back into upcoming playback.
+- Detail actions are grouped near play. Seasons/episodes use thumbnail cards with duration, watched status and
+  progress; tracks use compact numbered rows. Audio disc/track indices are not formatted as TV episode numbers.
+- Music libraries use square covers. Sorting/filtering moved into a scrollable draft/apply/reset sheet; the
+  toolbar summarizes active options. Loaded-page counts are no longer presented as catalogue totals.
+- Visual references and review instructions are in `docs/design/reference/`. These are reviewed device captures,
+  not automated pixel-perfect golden tests. Instrumented tests cover filter confirmation/reset, large fonts,
+  queue menus and nested card actions; JVM tests cover queue edit invariants and music transport behavior.
+
 - JVM: JUnit 5 tests cover URL validation, formatters, DTO mappers and Login/Home/Library/Detail ViewModels.
 - Instrumented: one Compose test drives `LoginScreen` with mocked repositories and verifies the sign-in callback.
-- Commands: `./gradlew testDebugUnitTest`, `./gradlew connectedDebugAndroidTest`,
+- Commands: `./gradlew testDebugUnitTest`, `scripts/test-device-ui.sh <adb-serial>`,
   `./gradlew ktlintCheck detekt`.

@@ -3,6 +3,10 @@ package fr.jellypilot.app.feature.player
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,9 +24,10 @@ internal fun VideoQueueErrorControls(
     modifier: Modifier,
     onNext: () -> Unit,
     onRetry: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     if (state.error != null || state.playerError != null) {
-        Column(modifier) { VideoQueueControls(state, onNext, onRetry) }
+        Column(modifier) { VideoQueueControls(state, onNext, onRetry, onOpen) }
     }
 }
 
@@ -31,6 +36,7 @@ internal fun VideoQueueControls(
     state: PlayerUiState,
     onNext: () -> Unit,
     onRetry: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     if (!state.randomPlayback) return
     Column {
@@ -55,7 +61,11 @@ internal fun VideoQueueControls(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.action_retry)) }
             }
-            TextButton(onClick = onNext, enabled = state.nextVideo != null, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(
+                onClick = onNext,
+                enabled = state.nextVideo != null && !state.queueEditing,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
                 Text(
                     stringResource(R.string.video_queue_next),
                     color =
@@ -68,6 +78,19 @@ internal fun VideoQueueControls(
                         },
                 )
             }
+            IconButton(
+                onClick = onOpen,
+                enabled = state.queueEntries.isNotEmpty(),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Rounded.QueueMusic, stringResource(R.string.queue_show), tint = Color.White)
+            }
         }
     }
 }
+
+internal fun shouldOfferNextPlayback(
+    state: PlayerUiState,
+    cancelled: Boolean,
+    sheetOpen: Boolean,
+): Boolean = state.canPlayNext && !cancelled && !sheetOpen
