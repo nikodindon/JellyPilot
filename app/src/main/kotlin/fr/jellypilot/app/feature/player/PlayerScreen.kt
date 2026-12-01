@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
@@ -76,9 +77,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
@@ -90,9 +88,10 @@ import fr.jellypilot.app.core.util.formatPlaybackTime
 import fr.jellypilot.app.core.util.playbackSpeedLabel
 import fr.jellypilot.app.domain.model.PlaybackMode
 import fr.jellypilot.app.domain.model.PlaybackPlan
+import fr.jellypilot.app.domain.model.PlaybackQuality
 import kotlinx.coroutines.delay
 
-private enum class PlayerSheet { Audio, Subtitles, Speed, Queue }
+private enum class PlayerSheet { Audio, Subtitles, Speed, Queue, Quality }
 
 private const val BUFFER_TIMEOUT_MS = 60_000L
 private const val NEXT_EPISODE_SECONDS = 10
@@ -128,7 +127,6 @@ fun PlayerScreen(
     val context = LocalContext.current
     val activity = context.findActivity()
     val view = LocalView.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var activeSheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
@@ -160,14 +158,7 @@ fun PlayerScreen(
         onDispose { view.keepScreenOn = previous }
     }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) viewModel.onHostStop()
-            }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    PlayerLifecycleEffect(viewModel)
 
     LaunchedEffect(state.isPlaying, controlsVisible, activeSheet) {
         if (controlsVisible && state.isPlaying && activeSheet == null) {
@@ -214,15 +205,17 @@ fun PlayerScreen(
                     error = state.error!!,
                     onRetry = viewModel::retry,
                     onBack = ::leave,
+                    onQuality = { activeSheet = PlayerSheet.Quality },
                 )
             state.playerError != null ->
                 PlayerPlaybackError(
                     kind = state.playerError!!,
                     onRetry = viewModel::retry,
                     onBack = ::leave,
+                    onQuality = { activeSheet = PlayerSheet.Quality },
                 )
             else -> {
-                if (state.isLoading || state.isBuffering) {
+                if (state.showLoading) {
                     Column(
                         modifier =
                             Modifier
@@ -237,9 +230,16 @@ fun PlayerScreen(
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(34.dp),
                         )
-                        if (state.isLoading) {
+                        if (state.isLoading || state.qualityChanging) {
                             Text(
-                                text = stringResource(R.string.player_loading),
+                                text =
+                                    stringResource(
+                                        if (state.qualityChanging) {
+                                            R.string.player_quality_changing
+                                        } else {
+                                            R.string.player_loading
+                                        },
+                                    ),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
                             )
@@ -330,8 +330,13 @@ fun PlayerScreen(
             },
             onMoveVideo = viewModel::moveQueuedVideo,
             onRemoveVideo = viewModel::removeQueuedVideo,
+            onSelectQuality = {
+                viewModel.selectQuality(it)
+                activeSheet = null
+            },
         )
     }
+    QualityErrorDialog(state.qualityError != null, viewModel::dismissQualityError)
 }
 
 private fun playNextVideo(
@@ -481,6 +486,8 @@ private fun PlayerControls(
             plan = plan,
             mode = state.mode,
             onBack = onBack,
+            quality = state.quality,
+            onQuality = { onOpenSheet(PlayerSheet.Quality) },
         )
         Column(
             modifier =
@@ -494,6 +501,7 @@ private fun PlayerControls(
         ) {
             VideoQueueControls(state, onQueueNext, onQueueRetry, onOpen = { onOpenSheet(PlayerSheet.Queue) })
             Slider(
+                enabled = !state.qualityChanging,
                 value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
                 onValueChange = { onScrub(it.toLong()) },
                 onValueChangeFinished = onScrubFinished,
@@ -530,6 +538,7 @@ private fun PlayerControls(
                     onClick = { onSkip(-SEEK_STEP_MS) },
                 )
                 FilledIconButton(
+                    enabled = !state.qualityChanging,
                     onClick = onTogglePlayPause,
                     modifier = Modifier.size(64.dp),
                     colors =
@@ -584,6 +593,8 @@ private fun PlayerTopBar(
     plan: PlaybackPlan,
     mode: PlaybackMode?,
     onBack: () -> Unit,
+    quality: PlaybackQuality,
+    onQuality: () -> Unit,
 ) {
     Row(
         modifier =
@@ -638,22 +649,38 @@ private fun PlayerTopBar(
         }
         if (mode != null) {
             Surface(
+                onClick = onQuality,
+                modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(8.dp),
                 color = Color.Black.copy(alpha = 0.42f),
                 contentColor = Color.White,
             ) {
-                Text(
-                    text =
-                        stringResource(
-                            if (mode == PlaybackMode.Transcode) {
-                                R.string.player_mode_transcode
-                            } else {
-                                R.string.player_mode_direct
-                            },
-                        ),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                )
+                Row(
+                    Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.HighQuality,
+                        contentDescription = stringResource(R.string.player_quality),
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Column {
+                        Text(stringResource(qualityShortLabel(quality)), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            stringResource(
+                                if (mode ==
+                                    PlaybackMode.Transcode
+                                ) {
+                                    R.string.player_mode_transcode
+                                } else {
+                                    R.string.player_mode_direct
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
             }
         }
     }
@@ -732,7 +759,12 @@ private fun PlayerOptionsSheet(
     onSelectSpeed: (Float) -> Unit,
     onMoveVideo: (String, Int) -> Unit,
     onRemoveVideo: (String) -> Unit,
+    onSelectQuality: (PlaybackQuality) -> Unit,
 ) {
+    if (sheet == PlayerSheet.Quality) {
+        VideoQualitySheet(state.quality, state.qualityChanging, onDismiss, onSelectQuality)
+        return
+    }
     if (sheet == PlayerSheet.Queue) {
         VideoQueueSheet(state, onDismiss, onMoveVideo, onRemoveVideo)
         return
@@ -759,6 +791,7 @@ private fun PlayerOptionsSheet(
                             PlayerSheet.Subtitles -> R.string.player_subtitles_title
                             PlayerSheet.Speed -> R.string.player_speed_title
                             PlayerSheet.Queue -> R.string.video_queue_title
+                            PlayerSheet.Quality -> R.string.player_quality
                         },
                     ),
                 style = MaterialTheme.typography.titleLarge,
@@ -808,6 +841,7 @@ private fun PlayerOptionsSheet(
                         )
                     }
                 PlayerSheet.Queue -> Unit
+                PlayerSheet.Quality -> Unit
             }
         }
     }
@@ -865,6 +899,7 @@ private fun PlayerPlanError(
     error: AppError,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onQuality: () -> Unit,
 ) {
     PlayerErrorScaffold(
         title =
@@ -887,6 +922,7 @@ private fun PlayerPlanError(
             ),
         onRetry = onRetry,
         onBack = onBack,
+        onQuality = onQuality,
     )
 }
 
@@ -895,6 +931,7 @@ private fun PlayerPlaybackError(
     kind: PlayerErrorKind,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onQuality: () -> Unit,
 ) {
     PlayerErrorScaffold(
         title = stringResource(R.string.player_error_title),
@@ -909,6 +946,7 @@ private fun PlayerPlaybackError(
             ),
         onRetry = onRetry,
         onBack = onBack,
+        onQuality = onQuality,
     )
 }
 
@@ -918,6 +956,7 @@ private fun PlayerErrorScaffold(
     body: String,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onQuality: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -957,6 +996,11 @@ private fun PlayerErrorScaffold(
                 text = stringResource(R.string.cd_back),
                 color = Color.White,
             )
+        }
+        onQuality?.let { action ->
+            TextButton(onClick = action, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.player_quality), color = Color.White)
+            }
         }
     }
 }

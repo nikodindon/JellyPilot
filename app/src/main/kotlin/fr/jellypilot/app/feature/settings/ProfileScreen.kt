@@ -66,6 +66,24 @@ fun ProfileScreen(
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val savedServers by viewModel.savedServers.collectAsStateWithLifecycle()
     var selectedServer by remember { mutableStateOf<fr.jellypilot.app.core.datastore.SavedServer?>(null) }
+    if (connection == "error" && !editConnection) {
+        AlertDialog(
+            onDismissRequest = viewModel::resetConnection,
+            title = { Text(stringResource(R.string.saved_server_switch_failed)) },
+            text = { Text(stringResource(R.string.saved_server_switch_failed_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.resetConnection()
+                    editConnection = true
+                }) {
+                    Text(stringResource(R.string.connection_edit))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::resetConnection) { Text(stringResource(R.string.action_close_quality)) }
+            },
+        )
+    }
     LaunchedEffect(connection) {
         if (connection == "success") onConnectionChanged()
     }
@@ -167,19 +185,32 @@ fun ProfileScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.saved_servers), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.saved_servers_note), style = MaterialTheme.typography.bodySmall)
+                if (connection == "loading") {
+                    Text(stringResource(R.string.saved_server_switching), style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(onClick = {
+                    viewModel.resetConnection()
+                    selectedServer = null
+                    editConnection = true
+                }) { Text(stringResource(R.string.saved_server_add)) }
                 savedServers.forEach { server ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             selectedServer = server
                             viewModel.resetConnection()
-                            editConnection = true
-                        }, modifier = Modifier.weight(1f)) {
+                            if (viewModel.hasSavedSession(server)) {
+                                viewModel.switchServer(server)
+                            } else {
+                                editConnection = true
+                            }
+                        }, enabled = connection != "loading", modifier = Modifier.weight(1f)) {
                             Column {
                                 Text(server.name)
                                 Text("${server.username} · ${server.url}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         TextButton(
+                            enabled = connection != "loading",
                             onClick = { viewModel.forgetServer(server) },
                         ) { Text(stringResource(R.string.saved_server_forget)) }
                     }

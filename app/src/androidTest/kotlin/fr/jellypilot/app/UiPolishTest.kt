@@ -3,6 +3,7 @@ package fr.jellypilot.app
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +27,37 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
+    @Test
+    fun qualitySheetSelectsALowBandwidthPreset() {
+        var selected: fr.jellypilot.app.domain.model.PlaybackQuality? = null
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.player
+                    .VideoQualitySheet(fr.jellypilot.app.domain.model.PlaybackQuality.Original, false, {}, {
+                        selected =
+                            it
+                    })
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.quality_very_low)).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(fr.jellypilot.app.domain.model.PlaybackQuality.VeryLow, selected) }
+    }
+
+    @Test
+    fun qualitySelectionIsDisabledDuringAChange() {
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.player.VideoQualitySheet(
+                    fr.jellypilot.app.domain.model.PlaybackQuality.Low,
+                    true,
+                    {},
+                    {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.quality_low)).performScrollTo().assertIsNotEnabled()
+    }
+
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun text(id: Int) = composeRule.activity.getString(id)

@@ -26,7 +26,10 @@ class TokenStore
     ) {
         private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        fun saveToken(token: String) {
+        fun saveToken(
+            token: String,
+            key: String = KEY_TOKEN,
+        ) {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             val iv = cipher.iv
@@ -34,11 +37,11 @@ class TokenStore
             val payload =
                 Base64.encodeToString(iv, Base64.NO_WRAP) + SEPARATOR +
                     Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            prefs.edit { putString(KEY_TOKEN, payload) }
+            prefs.edit { putString(key, payload) }
         }
 
-        fun readToken(): String? {
-            val payload = prefs.getString(KEY_TOKEN, null) ?: return null
+        fun readToken(key: String = KEY_TOKEN): String? {
+            val payload = prefs.getString(key, null) ?: return null
             return runCatching {
                 val (ivPart, dataPart) = payload.split(SEPARATOR, limit = 2)
                 val iv = Base64.decode(ivPart, Base64.NO_WRAP)
@@ -51,6 +54,10 @@ class TokenStore
 
         fun clear() {
             prefs.edit { remove(KEY_TOKEN) }
+        }
+
+        fun remove(key: String) {
+            prefs.edit { remove(key) }
         }
 
         private fun secretKey(): SecretKey {

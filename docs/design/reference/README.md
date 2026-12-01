@@ -16,6 +16,7 @@ n’est inclus.
 | Mini-lecteur | [music-mini-player.png](music-mini-player.png) | Pochette, artiste, progression, pause et suivant au-dessus de la navigation |
 | File musicale | [music-queue.png](music-queue.png) | Morceau courant surligné, menu pour déplacer/retirer, arrêt accessible |
 | File vidéo | [video-queue.png](video-queue.png) | Titres à venir modifiables ; titre courant et historique protégés |
+| Qualité vidéo | [video-quality.png](video-quality.png) | Profils résolution/débit, sélection radio, explication du transcodage et défilement sur petit écran |
 
 ## Vérification
 

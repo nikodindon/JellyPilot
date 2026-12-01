@@ -10,6 +10,34 @@ object PlaybackUrls {
     private const val DEFAULT_TRANSCODE_VIDEO_BITRATE = 8_000_000
     private const val TRANSCODE_AUDIO_BITRATE = 192_000
 
+    /** Enforce server-side limits on a negotiated HLS URL, replacing case-variant duplicate parameters. */
+    fun withQuality(
+        url: String?,
+        quality: fr.jellypilot.app.domain.model.PlaybackQuality,
+    ): String? {
+        val parsed = url?.toHttpUrlOrNull() ?: return null
+        if (!quality.requiresTranscoding) return parsed.toString()
+        val values =
+            mapOf(
+                "MaxWidth" to quality.width.toString(),
+                "MaxHeight" to quality.height.toString(),
+                "VideoBitrate" to quality.videoBitrate.toString(),
+                "AudioBitrate" to quality.audioBitrate.toString(),
+                "MaxStreamingBitrate" to quality.bitrate.toString(),
+                "VideoCodec" to "h264",
+                "AudioCodec" to "aac",
+                "AllowVideoStreamCopy" to "false",
+                "AllowAudioStreamCopy" to "false",
+                "MaxAudioChannels" to "2",
+            )
+        val builder = parsed.newBuilder()
+        parsed.queryParameterNames
+            .filter { key -> values.keys.any { it.equals(key, ignoreCase = true) } }
+            .forEach(builder::removeAllQueryParameters)
+        values.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        return builder.build().toString()
+    }
+
     fun direct(
         serverUrl: String,
         itemId: String,

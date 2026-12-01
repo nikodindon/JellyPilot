@@ -43,6 +43,7 @@ class SettingsDataStore
             val deviceId = stringPreferencesKey("device_id")
             val savedServers = stringPreferencesKey("saved_servers")
             val videoQueue = stringPreferencesKey("video_queue")
+            val videoQuality = stringPreferencesKey("video_quality")
         }
 
         val settings: Flow<AppSettings> =
@@ -62,10 +63,18 @@ class SettingsDataStore
                         serverVersion = prefs[Keys.serverVersion],
                         userId = prefs[Keys.userId],
                         userName = prefs[Keys.userName],
+                        videoQuality =
+                            fr.jellypilot.app.domain.model.PlaybackQuality.fromStored(
+                                prefs[Keys.videoQuality],
+                            ),
                     )
                 }
 
         suspend fun current(): AppSettings = settings.first()
+
+        suspend fun setVideoQuality(quality: fr.jellypilot.app.domain.model.PlaybackQuality) {
+            context.dataStore.edit { it[Keys.videoQuality] = quality.name }
+        }
 
         suspend fun readVideoQueue(): fr.jellypilot.app.core.playback.RandomVideoQueue? {
             val raw = context.dataStore.data.first()[Keys.videoQueue] ?: return null

@@ -12,11 +12,13 @@ import fr.jellypilot.app.core.security.SessionManager
 import fr.jellypilot.app.domain.model.PlaybackAudioTrack
 import fr.jellypilot.app.domain.model.PlaybackMode
 import fr.jellypilot.app.domain.model.PlaybackPlan
+import fr.jellypilot.app.domain.model.PlaybackQuality
 import fr.jellypilot.app.domain.model.PlaybackSubtitleTrack
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import java.util.UUID
@@ -32,7 +34,10 @@ class PlaybackRepositoryImpl
         private val deviceProfileFactory: DeviceProfileFactory,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : PlaybackRepository {
-        override suspend fun prepare(itemId: String): AppResult<PlaybackPlan> =
+        override suspend fun prepare(
+            itemId: String,
+            request: fr.jellypilot.app.domain.model.PlaybackRequest,
+        ): AppResult<PlaybackPlan> =
             withContext(io) {
                 runCatchingApi {
                     val session = sessionManager.require()
@@ -45,7 +50,7 @@ class PlaybackRepositoryImpl
                             .content
                     val runtimeTicks = item.runTimeTicks
                     val startPositionMs =
-                        PlaybackMath.resumePositionMs(
+                        request.positionMs?.coerceAtLeast(0L) ?: PlaybackMath.resumePositionMs(
                             positionTicks = item.userData?.playbackPositionTicks,
                             runtimeTicks = runtimeTicks,
                         )
@@ -56,12 +61,16 @@ class PlaybackRepositoryImpl
                                 PlaybackInfoDto(
                                     userId = userId,
                                     startTimeTicks = PlaybackMath.msToTicks(startPositionMs),
-                                    deviceProfile = deviceProfileFactory.build(),
-                                    enableDirectPlay = true,
-                                    enableDirectStream = true,
+                                    deviceProfile = deviceProfileFactory.build(request.quality),
+                                    maxStreamingBitrate = request.quality.bitrate,
+                                    audioStreamIndex = request.audioStreamIndex,
+                                    subtitleStreamIndex = request.subtitleStreamIndex,
+                                    mediaSourceId = request.mediaSourceId,
+                                    enableDirectPlay = !request.quality.requiresTranscoding,
+                                    enableDirectStream = !request.quality.requiresTranscoding,
                                     enableTranscoding = true,
-                                    allowVideoStreamCopy = true,
-                                    allowAudioStreamCopy = true,
+                                    allowVideoStreamCopy = !request.quality.requiresTranscoding,
+                                    allowAudioStreamCopy = !request.quality.requiresTranscoding,
                                     autoOpenLiveStream = false,
                                     alwaysBurnInSubtitleWhenTranscoding = false,
                                 ),
@@ -75,20 +84,20 @@ class PlaybackRepositoryImpl
                         playbackInfo.playSessionId?.takeIf { it.isNotBlank() }
                             ?: UUID.randomUUID().toString()
                     val directUrl =
-                        if (source.supportsDirectPlay || source.supportsDirectStream) {
+                        if (!request.quality.requiresTranscoding &&
+                            (source.supportsDirectPlay || source.supportsDirectStream)
+                        ) {
                             PlaybackUrls.direct(session.serverUrl, itemId, mediaSourceId, playSessionId)
                         } else {
                             null
                         }
                     val transcodeUrl =
-                        PlaybackUrls.absolute(session.serverUrl, source.transcodingUrl)
-                            ?: PlaybackUrls.transcode(session.serverUrl, itemId, mediaSourceId, playSessionId)
-                    val mode =
-                        when {
-                            source.supportsDirectPlay && directUrl != null -> PlaybackMode.DirectPlay
-                            source.supportsDirectStream && directUrl != null -> PlaybackMode.DirectStream
-                            else -> PlaybackMode.Transcode
-                        }
+                        PlaybackUrls.withQuality(
+                            PlaybackUrls.absolute(session.serverUrl, source.transcodingUrl)
+                                ?: PlaybackUrls.transcode(session.serverUrl, itemId, mediaSourceId, playSessionId),
+                            request.quality,
+                        )
+                    val mode = playbackMode(source, directUrl, request.quality)
                     if (directUrl == null && transcodeUrl == null) {
                         return@runCatchingApi AppResult.Failure(AppError.Unknown)
                     }
@@ -132,7 +141,9 @@ class PlaybackRepositoryImpl
                                     language = stream.language,
                                     codec = stream.codec,
                                     url = url,
-                                    isDefault = stream.index == source.defaultSubtitleStreamIndex,
+                                    isDefault =
+                                        stream.index ==
+                                            (request.subtitleStreamIndex ?: source.defaultSubtitleStreamIndex),
                                 )
                             }
                     AppResult.Success(
@@ -152,13 +163,25 @@ class PlaybackRepositoryImpl
                             audioTracks = audioTracks,
                             subtitleTracks = subtitleTracks,
                             defaultAudioIndex =
-                                source.defaultAudioStreamIndex
+                                request.audioStreamIndex ?: source.defaultAudioStreamIndex
                                     ?: audioTracks.firstOrNull { it.isDefault }?.index,
                             defaultSubtitleIndex =
-                                source.defaultSubtitleStreamIndex
+                                (request.subtitleStreamIndex ?: source.defaultSubtitleStreamIndex)
                                     ?.takeIf { index -> subtitleTracks.any { it.index == index } },
                         ),
                     )
                 }
             }
+    }
+
+internal fun playbackMode(
+    source: MediaSourceInfo,
+    directUrl: String?,
+    quality: PlaybackQuality,
+): PlaybackMode =
+    when {
+        quality.requiresTranscoding -> PlaybackMode.Transcode
+        source.supportsDirectPlay && directUrl != null -> PlaybackMode.DirectPlay
+        source.supportsDirectStream && directUrl != null -> PlaybackMode.DirectStream
+        else -> PlaybackMode.Transcode
     }

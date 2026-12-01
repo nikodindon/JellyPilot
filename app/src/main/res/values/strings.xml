@@ -234,7 +234,11 @@
     <string name="search_history">Recherches récentes</string>
     <string name="search_clear_history">Effacer les recherches récentes</string>
     <string name="saved_servers">Serveurs enregistrés</string>
-    <string name="saved_servers_note">Adresses et identifiants mémorisés. Le mot de passe est demandé pour se reconnecter.</string>
+    <string name="saved_servers_note">Accès conservés chiffrés sur cet appareil, sans mot de passe. Touchez un serveur pour basculer. Un seul serveur est actif à la fois.</string>
+    <string name="saved_server_add">Ajouter un serveur</string>
+    <string name="saved_server_switching">Vérification de l’accès au serveur…</string>
+    <string name="saved_server_switch_failed">Serveur indisponible</string>
+    <string name="saved_server_switch_failed_body">La connexion a échoué ou cet accès a expiré. Le serveur actuel reste actif. Vous pouvez réessayer ou vous authentifier à nouveau.</string>
     <string name="saved_server_forget">Oublier</string>
     <string name="player_error_server">Le serveur ne parvient pas à fournir ce flux. Vérifiez le fichier et les réglages de transcodage Jellyfin.</string>
     <string name="player_next_video">Vidéo suivante</string>
@@ -268,4 +272,23 @@
     <string name="detail_resume_at">Reprendre à %1$s</string>
     <string name="library_filtered_empty">Aucun élément ne correspond aux filtres sélectionnés.</string>
     <string name="cd_album_art">Pochette de %1$s</string>
+    <string name="player_quality">Qualité vidéo</string>
+    <string name="quality_original">Original / automatique</string>
+    <string name="quality_full_hd">1080p · 8 Mb/s</string>
+    <string name="quality_hd">720p · 4 Mb/s</string>
+    <string name="quality_standard">480p · 1,5 Mb/s</string>
+    <string name="quality_low">360p · 750 kb/s</string>
+    <string name="quality_very_low">240p · 400 kb/s</string>
+    <string name="quality_auto_short">Auto</string>
+    <string name="quality_1080_short">1080p</string>
+    <string name="quality_720_short">720p</string>
+    <string name="quality_480_short">480p</string>
+    <string name="quality_360_short">360p</string>
+    <string name="quality_240_short">240p</string>
+    <string name="player_quality_note">Original laisse Jellyfin choisir le flux. Les autres profils plafonnent la résolution et le débit, audio inclus, et nécessitent le transcodage du serveur. La lecture reprend au même endroit après une brève interruption. Le choix reste actif pour les vidéos suivantes.</string>
+    <string name="player_quality_changing">Adaptation du flux…</string>
+    <string name="player_quality_failed_title">Qualité indisponible</string>
+    <string name="player_quality_failed_body">Impossible de préparer ce profil. Le flux précédent reste sélectionné. Vérifiez la connexion et les droits de transcodage Jellyfin.</string>
+    <string name="action_close_quality">Fermer</string>
+    <string name="player_audio_track_fallback">Piste audio %1$d</string>
 </resources>

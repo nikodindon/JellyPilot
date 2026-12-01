@@ -5,12 +5,14 @@ import fr.jellypilot.app.BuildConfig
 import fr.jellypilot.app.core.common.IoDispatcher
 import fr.jellypilot.app.core.network.JellyfinClient
 import fr.jellypilot.app.core.playback.PlaybackMath
+import fr.jellypilot.app.core.security.Session
 import fr.jellypilot.app.core.security.SessionManager
 import fr.jellypilot.app.domain.model.PlaybackMode
 import fr.jellypilot.app.domain.model.PlaybackPlan
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -34,6 +36,11 @@ class PlaybackReporter
         @IoDispatcher io: CoroutineDispatcher,
     ) {
         private val scope = CoroutineScope(SupervisorJob() + io)
+        private val reports = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+        init {
+            scope.launch { for (report in reports) report() }
+        }
 
         fun start(
             plan: PlaybackPlan,
@@ -41,9 +48,9 @@ class PlaybackReporter
             mode: PlaybackMode,
             audioStreamIndex: Int?,
             subtitleStreamIndex: Int?,
+            isPaused: Boolean = false,
         ) {
-            report("start") {
-                val session = sessionManager.current() ?: return@report
+            report("start") { session ->
                 client
                     .api(session.serverUrl, session.token)
                     .playStateApi
@@ -71,7 +78,7 @@ class PlaybackReporter
                             volumeLevel = 100,
                             playMethod = mode.toPlayMethod(),
                             playSessionId = plan.playSessionId,
-                            isPaused = false,
+                            isPaused = isPaused,
                             isMuted = false,
                         ),
                     )
@@ -86,8 +93,7 @@ class PlaybackReporter
             subtitleStreamIndex: Int?,
             isPaused: Boolean,
         ) {
-            report("progress") {
-                val session = sessionManager.current() ?: return@report
+            report("progress") { session ->
                 client
                     .api(session.serverUrl, session.token)
                     .playStateApi
@@ -112,8 +118,7 @@ class PlaybackReporter
             plan: PlaybackPlan,
             positionMs: Long,
         ) {
-            report("stop") {
-                val session = sessionManager.current() ?: return@report
+            report("stop") { session ->
                 client
                     .api(session.serverUrl, session.token)
                     .playStateApi
@@ -129,8 +134,7 @@ class PlaybackReporter
         }
 
         fun markPlayed(itemId: String) {
-            report("watched") {
-                val session = sessionManager.current() ?: return@report
+            report("watched") { session ->
                 client
                     .api(session.serverUrl, session.token)
                     .playStateApi
@@ -143,10 +147,11 @@ class PlaybackReporter
 
         private fun report(
             label: String,
-            block: suspend () -> Unit,
+            block: suspend (Session) -> Unit,
         ) {
-            scope.launch {
-                runCatching { block() }
+            val session = sessionManager.current() ?: return
+            reports.trySend {
+                runCatching { block(session) }
                     .onFailure {
                         if (BuildConfig.DEBUG) {
                             Log.d("JellyPilotPlayback", "Playback $label report failed: ${it.javaClass.simpleName}")

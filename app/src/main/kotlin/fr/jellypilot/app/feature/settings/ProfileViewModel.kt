@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.jellyfin.sdk.api.client.extensions.userApi
 import javax.inject.Inject
 
 @HiltViewModel
@@ -23,6 +24,9 @@ class ProfileViewModel
     constructor(
         private val settings: SettingsDataStore,
         private val authRepository: AuthRepository,
+        private val savedSessions: fr.jellypilot.app.core.security.SavedSessionStore,
+        private val sessions: fr.jellypilot.app.core.security.SessionManager,
+        private val client: fr.jellypilot.app.core.network.JellyfinClient,
         @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     ) : ViewModel() {
         val appSettings: StateFlow<AppSettings> =
@@ -42,6 +46,7 @@ class ProfileViewModel
         init {
             viewModelScope.launch {
                 val current = settings.current()
+                sessions.current()?.let(savedSessions::save)
                 if (current.serverUrl != null && current.userName != null) {
                     settings.rememberServer(
                         fr.jellypilot.app.core.datastore.SavedServer(
@@ -56,7 +61,47 @@ class ProfileViewModel
         }
 
         fun forgetServer(server: fr.jellypilot.app.core.datastore.SavedServer) {
-            viewModelScope.launch { settings.forgetServer(server) }
+            viewModelScope.launch {
+                savedSessions.forget(server)
+                settings.forgetServer(server)
+            }
+        }
+
+        fun hasSavedSession(server: fr.jellypilot.app.core.datastore.SavedServer): Boolean =
+            savedSessions.read(server) != null
+
+        fun switchServer(server: fr.jellypilot.app.core.datastore.SavedServer) {
+            if (_connection.value == "loading") return
+            _connection.value = "loading"
+            viewModelScope.launch {
+                val session = savedSessions.read(server)
+                if (session == null) {
+                    _connection.value = "error"
+                    return@launch
+                }
+                val result =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        fr.jellypilot.app.core.network.runCatchingApi {
+                            val user =
+                                client
+                                    .api(session.serverUrl, session.token)
+                                    .userApi
+                                    .getCurrentUser()
+                                    .content
+                            if (user.id.toString() != session.userId) {
+                                AppResult.Failure(fr.jellypilot.app.core.common.AppError.Unauthorized)
+                            } else {
+                                AppResult.Success(Unit)
+                            }
+                        }
+                    }
+                if (result is AppResult.Success) {
+                    stopMusic()
+                    sessions.save(session)
+                    client.invalidate()
+                }
+                _connection.value = if (result is AppResult.Success) "success" else "error"
+            }
         }
 
         private val _signedOut = MutableStateFlow(false)

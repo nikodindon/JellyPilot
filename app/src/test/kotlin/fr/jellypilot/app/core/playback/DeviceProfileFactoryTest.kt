@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test
 
 class DeviceProfileFactoryTest {
     @Test
+    fun `manual quality caps the profile and subtitles have no accidental language restriction`() {
+        val profile =
+            DeviceProfileFactory().build(
+                setOf("h264"),
+                setOf("aac"),
+                fr.jellypilot.app.domain.model.PlaybackQuality.Low,
+            )
+        assertEquals(750000, profile.maxStreamingBitrate)
+        assertEquals(750000, profile.maxStaticBitrate)
+        assertTrue(profile.subtitleProfiles.all { it.language == null })
+    }
+
+    @Test
     fun `builds direct play and hls profiles from supported codecs`() {
         val profile =
             DeviceProfileFactory().build(

@@ -1,14 +1,12 @@
 package fr.jellypilot.app.feature.player
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -16,11 +14,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.jellypilot.app.BuildConfig
@@ -29,13 +22,13 @@ import fr.jellypilot.app.core.common.AppResult
 import fr.jellypilot.app.core.network.ImageUrls
 import fr.jellypilot.app.core.playback.ExternalSubtitleRenderersFactory
 import fr.jellypilot.app.core.playback.PlaybackMath
-import fr.jellypilot.app.core.playback.RandomVideoQueue
 import fr.jellypilot.app.core.security.SessionManager
 import fr.jellypilot.app.data.repository.PlaybackReporter
 import fr.jellypilot.app.data.repository.PlaybackRepository
 import fr.jellypilot.app.domain.model.PlaybackMode
 import fr.jellypilot.app.domain.model.PlaybackPlan
-import fr.jellypilot.app.domain.model.PlaybackSubtitleTrack
+import fr.jellypilot.app.domain.model.PlaybackQuality
+import fr.jellypilot.app.domain.model.PlaybackRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,9 +93,13 @@ data class PlayerUiState(
     val queueEntries: List<DomainMediaItem> = emptyList(),
     val queueEditing: Boolean = false,
     val queueEditError: Boolean = false,
+    val quality: PlaybackQuality = PlaybackQuality.Original,
+    val qualityChanging: Boolean = false,
+    val qualityError: AppError? = null,
 ) {
     val nextPlaybackItem: DomainMediaItem? get() = if (randomPlayback) nextVideo else nextEpisode
     val canPlayNext: Boolean get() = isEnded && nextPlaybackItem != null && !queueEditing
+    val showLoading: Boolean get() = isLoading || isBuffering || qualityChanging
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -148,10 +145,24 @@ class PlayerViewModel
         private var fallbackAttempted = false
         private var watchedReported = false
         private var lastProgressReportAt = 0L
+        private var hostStopped = false
+
+        private var pendingTrackChoices: PlayerTrackChoices? = null
 
         private val _state = MutableStateFlow(PlayerUiState(randomPlayback = randomParentId != null))
         val state: StateFlow<PlayerUiState> = _state.asStateFlow()
         val mediaPlayer: Player get() = player
+        private val videoQueue =
+            PlayerQueueController(
+                viewModelScope,
+                savedStateHandle,
+                settings,
+                items,
+                sessionManager,
+                state = { _state.value },
+                update = { transform -> setState(transform) },
+                released = { released.get() },
+            )
 
         fun retry() {
             val current = _state.value
@@ -177,6 +188,7 @@ class PlayerViewModel
         }
 
         fun togglePlayPause() {
+            if (_state.value.qualityChanging) return
             if (player.playbackState == Player.STATE_ENDED) {
                 player.seekTo(0L)
                 player.play()
@@ -186,6 +198,7 @@ class PlayerViewModel
         }
 
         fun seekTo(positionMs: Long) {
+            if (_state.value.qualityChanging) return
             player.seekTo(positionMs.coerceIn(0L, durationMs()))
             reportProgress(isPaused = !player.isPlaying)
         }
@@ -227,12 +240,82 @@ class PlayerViewModel
             setState { it.copy(playbackSpeed = speed) }
         }
 
+        fun dismissQualityError() {
+            setState { it.copy(qualityError = null) }
+        }
+
+        fun selectQuality(quality: PlaybackQuality) {
+            val current = _state.value
+            if (released.get() || current.qualityChanging || current.quality == quality) return
+            val previousPlan = current.plan
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val resume = previousPlan == null || player.playWhenReady
+            val choices =
+                previousPlan?.let {
+                    PlayerTrackChoices(
+                        selectedAudioStreamIndex(),
+                        selectedSubtitleStreamIndex(),
+                    )
+                }
+            setState { it.copy(qualityChanging = true, qualityError = null) }
+            player.pause()
+            viewModelScope.launch {
+                val request =
+                    PlaybackRequest(
+                        quality = quality,
+                        positionMs =
+                            if (previousPlan !=
+                                null
+                            ) {
+                                position
+                            } else {
+                                null
+                            },
+                        audioStreamIndex = choices?.audio,
+                        subtitleStreamIndex =
+                            choices?.let {
+                                it.subtitle ?: -1
+                            },
+                        mediaSourceId = previousPlan?.mediaSourceId,
+                    )
+                val result = playbackRepository.prepare(itemId, request)
+                if (released.get()) return@launch
+                when (result) {
+                    is AppResult.Success -> {
+                        if (previousPlan != null && startedReporting) reporter.stop(previousPlan, position)
+                        pendingTrackChoices = choices
+                        player.trackSelectionParameters =
+                            player.trackSelectionParameters
+                                .buildUpon()
+                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                .setTrackTypeDisabled(
+                                    C.TRACK_TYPE_TEXT,
+                                    choices != null && choices.subtitle == null,
+                                ).build()
+                        savedStateHandle["playbackQuality"] = quality.name
+                        setState { it.copy(plan = result.data, quality = quality, error = null) }
+                        prepare(result.data, result.data.startMode, result.data.startPositionMs, playWhenReady = resume)
+                    }
+                    is AppResult.Failure -> {
+                        setState { it.copy(qualityChanging = false, qualityError = result.error) }
+                        if (resume && !hostStopped) player.play()
+                    }
+                }
+            }
+        }
+
         /** Pause when the host activity leaves the foreground; no background playback in v0.2. */
         fun onHostStop() {
-            if (player.isPlaying) {
+            hostStopped = true
+            if (player.playWhenReady) {
                 player.pause()
                 reportProgress(isPaused = true)
             }
+        }
+
+        fun onHostStart() {
+            hostStopped = false
         }
 
         /** Called by the back affordances before navigating away. */
@@ -252,13 +335,24 @@ class PlayerViewModel
             if (released.get() || !_state.value.isBuffering) return
             player.playWhenReady = false
             player.stop()
-            setState { it.copy(isLoading = false, isBuffering = false, playerError = PlayerErrorKind.Network) }
+            setState {
+                it.copy(
+                    isLoading = false,
+                    isBuffering = false,
+                    qualityChanging = false,
+                    playerError = PlayerErrorKind.Network,
+                )
+            }
         }
 
         private fun loadPlan() {
             setState { it.copy(isLoading = true, error = null) }
             viewModelScope.launch {
-                when (val result = playbackRepository.prepare(itemId)) {
+                val quality =
+                    savedStateHandle.get<String>("playbackQuality")?.let(PlaybackQuality::fromStored)
+                        ?: settings.current().videoQuality
+                setState { it.copy(quality = quality) }
+                when (val result = playbackRepository.prepare(itemId, PlaybackRequest(quality = quality))) {
                     is AppResult.Success -> {
                         val plan = result.data
                         setState {
@@ -286,12 +380,14 @@ class PlayerViewModel
             plan: PlaybackPlan,
             mode: PlaybackMode,
             positionMs: Long,
+            playWhenReady: Boolean = true,
         ) {
             val url = if (mode == PlaybackMode.Transcode) plan.transcodeUrl else plan.directUrl
             if (url == null) {
                 setState {
                     it.copy(
                         isLoading = false,
+                        qualityChanging = false,
                         playerError = PlayerErrorKind.Unknown,
                     )
                 }
@@ -310,11 +406,12 @@ class PlayerViewModel
                 )
             }
             val source =
-                runCatching { buildMediaSource(plan, mode, url) }
+                runCatching { PlayerMediaSources.build(plan, mode, url, dataSourceFactory) }
                     .getOrElse {
                         setState {
                             it.copy(
                                 isLoading = false,
+                                qualityChanging = false,
                                 playerError = PlayerErrorKind.Unknown,
                             )
                         }
@@ -322,110 +419,17 @@ class PlayerViewModel
                     }
             player.setMediaSource(source, positionMs.coerceAtLeast(0L))
             player.prepare()
-            player.playWhenReady = true
+            player.playWhenReady = playWhenReady && !hostStopped
         }
 
-        fun loadVideoQueue() {
-            if (randomParentId == null || _state.value.queueLoading) return
-            setState { it.copy(queueLoading = true, queueError = null) }
-            viewModelScope.launch {
-                when (val result = resolveVideoQueue()) {
-                    is AppResult.Success -> {
-                        val queue = result.data
-                        savedStateHandle["queueId"] = queue.id
-                        setState {
-                            it.copy(
-                                queueId = queue.id,
-                                queueLoading = false,
-                                queueError = null,
-                                queuePosition = queue.position(itemId),
-                                queueSize = queue.entries.size,
-                                queueEntries = queue.entries,
-                                nextVideo = queue.next(itemId),
-                            )
-                        }
-                    }
-                    is AppResult.Failure -> setState { it.copy(queueLoading = false, queueError = result.error) }
-                }
-            }
-        }
+        fun loadVideoQueue() = videoQueue.load()
 
-        fun removeQueuedVideo(id: String) = editQueue { it.removeUpcoming(itemId, id) }
+        fun removeQueuedVideo(id: String) = videoQueue.remove(id)
 
         fun moveQueuedVideo(
             id: String,
             delta: Int,
-        ) = editQueue { it.moveUpcoming(itemId, id, delta) }
-
-        private fun editQueue(transform: (RandomVideoQueue) -> RandomVideoQueue) {
-            val queueId = _state.value.queueId ?: return
-            if (_state.value.queueEditing || released.get()) return
-            setState { it.copy(queueEditing = true, queueEditError = false) }
-            viewModelScope.launch {
-                val result =
-                    fr.jellypilot.app.core.network.runCatchingApi {
-                        val session = sessionManager.require()
-                        val queue = settings.readVideoQueue()
-                        if (queue == null ||
-                            !queue.matches(queueId, "${session.serverUrl}|${session.userId}", itemId)
-                        ) {
-                            return@runCatchingApi AppResult.Failure(AppError.NotFound)
-                        }
-                        val updated = transform(queue)
-                        settings.saveVideoQueue(updated)
-                        AppResult.Success(updated)
-                    }
-                when (result) {
-                    is AppResult.Success ->
-                        setState {
-                            it.copy(
-                                queueEditing = false,
-                                queueEditError = false,
-                                queueEntries = result.data.entries,
-                                queueSize = result.data.entries.size,
-                                nextVideo = result.data.next(itemId),
-                            )
-                        }
-                    is AppResult.Failure -> setState { it.copy(queueEditing = false, queueEditError = true) }
-                }
-            }
-        }
-
-        private suspend fun resolveVideoQueue(): AppResult<fr.jellypilot.app.core.playback.RandomVideoQueue> =
-            fr.jellypilot.app.core.network.runCatchingApi {
-                val session = sessionManager.require()
-                val owner = "${session.serverUrl}|${session.userId}"
-                val queueId = savedStateHandle.get<String>("queueId")
-                if (queueId != null) {
-                    val stored = settings.readVideoQueue()
-                    if (stored == null || !stored.matches(queueId, owner, itemId)) {
-                        return@runCatchingApi AppResult.Failure(AppError.NotFound)
-                    }
-                    return@runCatchingApi AppResult.Success(stored)
-                }
-                val options =
-                    fr.jellypilot.app.domain.model.LibraryOptions(
-                        favoritesOnly = savedStateHandle.get<Boolean>("favoritesOnly") ?: false,
-                        unplayedOnly = savedStateHandle.get<Boolean>("unplayedOnly") ?: false,
-                    )
-                when (val entries = items.videoQueue(requireNotNull(randomParentId), options)) {
-                    is AppResult.Success -> {
-                        val title = _state.value.plan?.title ?: itemId
-                        val first =
-                            entries.data.firstOrNull { it.id == itemId } ?: fr.jellypilot.app.domain.model.MediaItem(
-                                id = itemId,
-                                name = title,
-                                kind = fr.jellypilot.app.domain.model.MediaKind.Movie,
-                            )
-                        val queue =
-                            fr.jellypilot.app.core.playback.RandomVideoQueue
-                                .create(owner, first, entries.data)
-                        settings.saveVideoQueue(queue)
-                        AppResult.Success(queue)
-                    }
-                    is AppResult.Failure -> entries
-                }
-            }
+        ) = videoQueue.move(id, delta)
 
         private fun loadNextEpisode() {
             viewModelScope.launch {
@@ -444,49 +448,6 @@ class PlayerViewModel
                     setState { it.copy(nextEpisode = next) }
                 }
             }
-        }
-
-        @Suppress("SpreadOperator")
-        private fun buildMediaSource(
-            plan: PlaybackPlan,
-            mode: PlaybackMode,
-            url: String,
-        ): MediaSource {
-            val mediaItem =
-                MediaItem
-                    .Builder()
-                    .setMediaId("jellypilot-${plan.itemId}-${mode.name}")
-                    .setUri(url)
-                    .build()
-            val base =
-                if (mode == PlaybackMode.Transcode) {
-                    HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-                } else {
-                    ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-                }
-            val subtitles = plan.subtitleTracks.map(::buildSubtitleSource)
-            return if (subtitles.isEmpty()) {
-                base
-            } else {
-                MergingMediaSource(base, *subtitles.toTypedArray())
-            }
-        }
-
-        private fun buildSubtitleSource(track: PlaybackSubtitleTrack): MediaSource {
-            val config =
-                MediaItem.SubtitleConfiguration
-                    .Builder(Uri.parse(track.url))
-                    .setId("subtitle-${track.index}")
-                    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
-                    .setLanguage(track.language)
-                    .setLabel(track.label)
-                    .setSelectionFlags(if (track.isDefault) C.SELECTION_FLAG_DEFAULT else 0)
-                    .build()
-            return SingleSampleMediaSource
-                .Factory(dataSourceFactory)
-                .setTrackId("subtitle-${track.index}")
-                .setTreatLoadErrorsAsEndOfStream(true)
-                .createMediaSource(config, C.TIME_UNSET)
         }
 
         private fun startTicker() {
@@ -543,19 +504,8 @@ class PlayerViewModel
             )
         }
 
-        private fun selectedAudioStreamIndex(): Int? {
-            val groups = player.currentTracks.groups
-            groups.forEachIndexed { groupIndex, group ->
-                if (group.type != C.TRACK_TYPE_AUDIO) return@forEachIndexed
-                for (trackIndex in 0 until group.length) {
-                    if (group.isTrackSelected(trackIndex)) {
-                        return streamIndexFromId(group.getTrackFormat(trackIndex).id)
-                            ?: _state.value.plan?.defaultAudioIndex
-                    }
-                }
-            }
-            return _state.value.plan?.defaultAudioIndex
-        }
+        private fun selectedAudioStreamIndex(): Int? =
+            PlayerTracks.selectedAudio(player.currentTracks, _state.value.plan?.defaultAudioIndex)
 
         private fun selectedSubtitleStreamIndex(): Int? =
             _state.value.subtitleTracks
@@ -563,45 +513,12 @@ class PlayerViewModel
                 ?.streamIndex
 
         private fun updateTracks(tracks: Tracks) {
-            val audio = mutableListOf<PlayerAudioOption>()
-            val subtitles = mutableListOf<PlayerSubtitleOption>()
-            tracks.groups.forEachIndexed { groupIndex, group ->
-                when (group.type) {
-                    C.TRACK_TYPE_AUDIO -> {
-                        for (trackIndex in 0 until group.length) {
-                            val format = group.getTrackFormat(trackIndex)
-                            audio +=
-                                PlayerAudioOption(
-                                    id = "$groupIndex:$trackIndex",
-                                    groupIndex = groupIndex,
-                                    trackIndex = trackIndex,
-                                    streamIndex = streamIndexFromId(format.id),
-                                    label = format.label ?: format.language?.uppercase() ?: "Audio ${audio.size + 1}",
-                                    language = format.language,
-                                    isSelected = group.isTrackSelected(trackIndex),
-                                )
-                        }
-                    }
-                    C.TRACK_TYPE_TEXT -> {
-                        for (trackIndex in 0 until group.length) {
-                            val format = group.getTrackFormat(trackIndex)
-                            val streamIndex =
-                                streamIndexFromId(format.id)
-                                    ?: streamIndexFromId(group.mediaTrackGroup.id)
-                            subtitles +=
-                                PlayerSubtitleOption(
-                                    id = "$groupIndex:$trackIndex",
-                                    groupIndex = groupIndex,
-                                    trackIndex = trackIndex,
-                                    streamIndex = streamIndex,
-                                    label = format.label ?: format.language?.uppercase() ?: "Subtitles",
-                                    language = format.language,
-                                    isSelected = group.isTrackSelected(trackIndex),
-                                )
-                        }
-                    }
-                }
-            }
+            val (audio, subtitles) =
+                PlayerTracks.read(
+                    tracks,
+                    audioLabel = { context.getString(fr.jellypilot.app.R.string.player_audio_track_fallback, it) },
+                    subtitleLabel = context.getString(fr.jellypilot.app.R.string.player_subtitles_title),
+                )
             setState {
                 it.copy(
                     audioTracks = audio,
@@ -611,15 +528,18 @@ class PlayerViewModel
             }
         }
 
-        private fun streamIndexFromId(id: String?): Int? =
-            id
-                ?.substringAfterLast('-')
-                ?.toIntOrNull()
-                ?: id?.toIntOrNull()
+        private fun restoreTrackChoices(tracks: Tracks) {
+            val choices = pendingTrackChoices ?: return
+            val sessionId = _state.value.plan?.playSessionId ?: return
+            if (player.currentMediaItem?.mediaId?.endsWith(sessionId) != true) return
+            pendingTrackChoices = null
+            PlayerTracks.restore(player, tracks, choices)
+        }
 
         private val playerListener =
             object : Player.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
+                    if (tracks.groups.isNotEmpty()) restoreTrackChoices(tracks)
                     updateTracks(tracks)
                 }
 
@@ -631,7 +551,16 @@ class PlayerViewModel
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     when (playbackState) {
                         Player.STATE_READY -> {
-                            setState { it.copy(isLoading = false, isBuffering = false) }
+                            setState { it.copy(isLoading = false, isBuffering = false, qualityChanging = false) }
+                            viewModelScope.launch {
+                                try {
+                                    settings.setVideoQuality(_state.value.quality)
+                                } catch (
+                                    _: java.io.IOException,
+                                ) {
+                                    // Playback is independent of preference persistence.
+                                }
+                            }
                             val plan = _state.value.plan
                             val mode = activeMode
                             if (plan != null && mode != null && !startedReporting) {
@@ -643,6 +572,7 @@ class PlayerViewModel
                                     mode = mode,
                                     audioStreamIndex = selectedAudioStreamIndex(),
                                     subtitleStreamIndex = selectedSubtitleStreamIndex(),
+                                    isPaused = !player.playWhenReady,
                                 )
                             }
                         }
@@ -695,13 +625,14 @@ class PlayerViewModel
                 fallbackAttempted = true
                 val currentPlan = plan ?: return
                 val position = player.currentPosition.coerceAtLeast(currentPlan.startPositionMs)
-                prepare(currentPlan, PlaybackMode.Transcode, position)
+                prepare(currentPlan, PlaybackMode.Transcode, position, playWhenReady = player.playWhenReady)
                 return
             }
             setState {
                 it.copy(
                     isLoading = false,
                     isBuffering = false,
+                    qualityChanging = false,
                     playerError =
                         when (error.errorCode) {
                             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,

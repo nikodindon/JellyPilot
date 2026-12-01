@@ -29,6 +29,7 @@ class SessionManager
     constructor(
         private val settings: SettingsDataStore,
         private val tokenStore: TokenStore,
+        private val savedSessions: SavedSessionStore,
     ) {
         private val mutex = Mutex()
         private val _session = MutableStateFlow<Session?>(null)
@@ -62,6 +63,7 @@ class SessionManager
 
         suspend fun save(session: Session) =
             mutex.withLock {
+                savedSessions.save(session)
                 settings.setServer(session.serverUrl, session.serverName, session.serverVersion)
                 settings.setUser(session.userId, session.userName)
                 tokenStore.saveToken(session.token)
@@ -77,6 +79,12 @@ class SessionManager
 
         suspend fun clear() =
             mutex.withLock {
+                _session.value?.let {
+                    savedSessions.forget(
+                        fr.jellypilot.app.core.datastore
+                            .SavedServer(it.serverUrl, it.serverName, it.userName),
+                    )
+                }
                 tokenStore.clear()
                 settings.clearSession()
                 _session.value = null

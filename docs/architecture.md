@@ -170,3 +170,11 @@ and full automatic episode-chain device verification remain follow-up work.
 - Instrumented: one Compose test drives `LoginScreen` with mocked repositories and verifies the sign-in callback.
 - Commands: `./gradlew testDebugUnitTest`, `scripts/test-device-ui.sh <adb-serial>`,
   `./gradlew ktlintCheck detekt`.
+# Qualité et accès multi-serveurs (préversion 0.2.1)
+
+- `PlaybackRequest` porte la qualité, la position et les pistes choisies. Les profils limités désactivent la copie des flux et imposent H.264/AAC, résolution et budget audio/vidéo sur le flux HLS négocié. Original conserve la négociation habituelle.
+- Le lecteur prépare un nouveau plan avant de remplacer le flux ; un échec de négociation conserve le précédent. Un échec pendant le chargement du nouveau flux affiche les commandes de reprise/qualité, sans restauration automatique de l’ancien flux.
+- Le choix de qualité est persisté après `STATE_READY`. Le changement préserve la pause, la vitesse et la position ; la restauration de piste est tentée par identifiant de flux. Les choix réellement proposés restent dépendants du flux renvoyé par Jellyfin.
+- `SavedSessionStore` conserve des sessions complètes chiffrées via `TokenStore`/Keystore, indexées par empreinte de l’URL et du nom utilisateur. Les métadonnées publiques de `SavedServer` restent séparées. Aucun mot de passe n’est stocké.
+- La bascule vérifie le compte sur le serveur cible avant d’activer la session, arrête la musique et reconstruit la navigation. La déconnexion retire l’accès du compte actif ; « oublier » retire l’accès mémorisé sans déconnecter la session actuellement utilisée.
+- L’agrégation de catalogue n’est **pas implémentée**. Elle nécessite des identifiants composites serveur/compte/média propagés dans les caches, images, détails, files et lecteurs, et des requêtes indépendantes des changements de session active.

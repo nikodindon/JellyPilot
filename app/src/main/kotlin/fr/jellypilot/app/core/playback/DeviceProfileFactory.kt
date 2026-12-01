@@ -1,6 +1,7 @@
 package fr.jellypilot.app.core.playback
 
 import android.media.MediaCodecList
+import fr.jellypilot.app.domain.model.PlaybackQuality
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.DlnaProfileType
 import org.jellyfin.sdk.model.api.EncodingContext
@@ -19,15 +20,17 @@ import javax.inject.Singleton
 class DeviceProfileFactory
     @Inject
     constructor() {
-        fun build(): DeviceProfile =
+        fun build(quality: PlaybackQuality = PlaybackQuality.Original): DeviceProfile =
             build(
                 videoCodecs = detectCodecs(VIDEO_MIME_TO_JELLYFIN),
                 audioCodecs = detectCodecs(AUDIO_MIME_TO_JELLYFIN),
+                quality = quality,
             )
 
         internal fun build(
             videoCodecs: Set<String>,
             audioCodecs: Set<String>,
+            quality: PlaybackQuality = PlaybackQuality.Original,
         ): DeviceProfile {
             val supportedVideo = videoCodecs.ifEmpty { FALLBACK_VIDEO_CODECS }.sorted()
             val supportedAudio = audioCodecs.ifEmpty { FALLBACK_AUDIO_CODECS }.sorted()
@@ -35,8 +38,8 @@ class DeviceProfileFactory
             val profile =
                 buildDeviceProfile {
                     name = "JellyPilot Android"
-                    maxStreamingBitrate = MAX_STREAMING_BITRATE
-                    maxStaticBitrate = MAX_STREAMING_BITRATE
+                    maxStreamingBitrate = quality.bitrate ?: MAX_STREAMING_BITRATE
+                    maxStaticBitrate = quality.bitrate ?: MAX_STREAMING_BITRATE
                     directPlayProfile {
                         type = DlnaProfileType.VIDEO
                         container(*DIRECT_CONTAINERS)
@@ -60,12 +63,12 @@ class DeviceProfileFactory
                         minSegments = HLS_MIN_SEGMENTS
                         breakOnNonKeyFrames = false
                     }
-                    subtitleProfile("srt", SubtitleDeliveryMethod.EXTERNAL, "srt")
-                    subtitleProfile("subrip", SubtitleDeliveryMethod.EXTERNAL, "srt")
-                    subtitleProfile("ass", SubtitleDeliveryMethod.EXTERNAL, "srt")
-                    subtitleProfile("ssa", SubtitleDeliveryMethod.EXTERNAL, "srt")
-                    subtitleProfile("vtt", SubtitleDeliveryMethod.EXTERNAL, "vtt")
-                    subtitleProfile("webvtt", SubtitleDeliveryMethod.EXTERNAL, "vtt")
+                    subtitleProfile("srt", SubtitleDeliveryMethod.EXTERNAL)
+                    subtitleProfile("subrip", SubtitleDeliveryMethod.EXTERNAL)
+                    subtitleProfile("ass", SubtitleDeliveryMethod.EXTERNAL)
+                    subtitleProfile("ssa", SubtitleDeliveryMethod.EXTERNAL)
+                    subtitleProfile("vtt", SubtitleDeliveryMethod.EXTERNAL)
+                    subtitleProfile("webvtt", SubtitleDeliveryMethod.EXTERNAL)
                 }
             return profile
         }
