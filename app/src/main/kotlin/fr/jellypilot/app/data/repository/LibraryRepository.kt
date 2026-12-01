@@ -21,6 +21,7 @@ interface ItemRepository {
     suspend fun musicQueue(
         parentId: String,
         options: fr.jellypilot.app.domain.model.LibraryOptions,
+        onPage: suspend (List<MediaItem>) -> Unit = {},
     ): AppResult<List<MediaItem>>
 
     suspend fun videoQueue(

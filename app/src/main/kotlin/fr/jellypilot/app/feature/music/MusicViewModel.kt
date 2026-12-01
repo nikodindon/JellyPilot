@@ -20,6 +20,7 @@ import fr.jellypilot.app.domain.model.MediaKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import javax.inject.Inject
 
@@ -70,94 +71,180 @@ class MusicViewModel
             if (itemId.isBlank()) return
             _loading.value = true
             viewModelScope.launch {
-                val result = repository.detail(itemId)
-                if (result !is AppResult.Success) {
+                try {
+                    withTimeoutOrNull(QUEUE_TIMEOUT_MS) { loadQueue(player) } ?: run { _error.value = true }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: IllegalStateException) {
                     _error.value = true
+                } finally {
                     _loading.value = false
-                    return@launch
                 }
-                val selected = result.data
-                val parent = if (selected.kind == MediaKind.Album) selected.id else selected.albumId
-                val album =
-                    if (selected.kind ==
-                        MediaKind.Album
-                    ) {
-                        selected
-                    } else {
-                        parent?.let { (repository.detail(it) as? AppResult.Success)?.data }
-                    }
-                val children =
-                    if (randomParentId != null) {
-                        repository.musicQueue(randomParentId, randomOptions)
-                    } else {
-                        parent?.let { repository.children(it) }
-                    }
-                if (randomParentId != null && children !is AppResult.Success) {
-                    _error.value = true
-                    _loading.value = false
-                    return@launch
-                }
-                val tracks =
-                    (children as? AppResult.Success)
-                        ?.data
-                        ?.filter { it.kind == MediaKind.Audio }
-                        ?.takeIf { it.isNotEmpty() } ?: listOf(selected).filter { it.kind == MediaKind.Audio }
-                val session = sessions.current()
-                if (session == null || tracks.isEmpty()) {
-                    _error.value = true
-                    _loading.value = false
-                    return@launch
-                }
-                if (randomParentId == null && player.currentMediaItem?.mediaId == itemId) {
-                    _loading.value = false
-                    return@launch
-                }
-                player.shuffleModeEnabled = shuffle
-                player.setMediaItems(
-                    tracks.map { track ->
-                        val uri =
-                            session.serverUrl
-                                .toHttpUrl()
-                                .newBuilder()
-                                .addPathSegment("Audio")
-                                .addPathSegment(track.id)
-                                .addPathSegment("stream")
-                                .addQueryParameter("static", "true")
-                                .build()
-                                .toString()
-                        MediaItem
-                            .Builder()
-                            .setMediaId(track.id)
-                            .setUri(uri)
-                            .setMediaMetadata(
-                                MediaMetadata
-                                    .Builder()
-                                    .setTitle(track.name)
-                                    .setArtist(track.artist)
-                                    .setArtworkUri(
-                                        (
-                                            track.posterUrl
-                                                ?: album?.takeIf { it.id == track.albumId }?.posterUrl
-                                        )?.let(Uri::parse),
-                                    ).setAlbumTitle(album?.takeIf { it.id == track.albumId }?.name)
-                                    .setExtras(
-                                        android.os.Bundle().apply {
-                                            putLong(
-                                                "durationMs",
-                                                fr.jellypilot.app.core.playback.PlaybackMath
-                                                    .ticksToMs(track.runtimeTicks),
-                                            )
-                                        },
-                                    ).build(),
-                            ).build()
-                    },
-                    tracks.indexOfFirst { it.id == itemId }.coerceAtLeast(0),
-                    0L,
+            }
+        }
+
+        private suspend fun loadQueue(player: MediaController) {
+            val result = repository.detail(itemId)
+            if (result !is AppResult.Success) {
+                _error.value = true
+                _loading.value = false
+                return
+            }
+            val selected = result.data
+            if (randomParentId != null && selected.kind == MediaKind.Audio) {
+                val session = sessions.require()
+                val uri =
+                    session.serverUrl
+                        .toHttpUrl()
+                        .newBuilder()
+                        .addPathSegment("Audio")
+                        .addPathSegment(
+                            selected.id,
+                        ).addPathSegment("stream")
+                        .addQueryParameter("static", "true")
+                        .build()
+                player.setMediaItem(
+                    MediaItem
+                        .Builder()
+                        .setMediaId(selected.id)
+                        .setUri(uri.toString())
+                        .setMediaMetadata(
+                            MediaMetadata
+                                .Builder()
+                                .setTitle(selected.name)
+                                .setArtist(selected.artist)
+                                .setArtworkUri(selected.posterUrl?.let(Uri::parse))
+                                .build(),
+                        ).build(),
                 )
+                player.shuffleModeEnabled = shuffle
                 player.prepare()
                 player.play()
                 _loading.value = false
             }
+            val parent = if (selected.kind == MediaKind.Album) selected.id else selected.albumId
+            val album =
+                if (randomParentId != null) {
+                    null
+                } else if (selected.kind ==
+                    MediaKind.Album
+                ) {
+                    selected
+                } else {
+                    parent?.let { (repository.detail(it) as? AppResult.Success)?.data }
+                }
+            val children =
+                if (randomParentId != null) {
+                    repository.musicQueue(randomParentId, randomOptions) { page ->
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            val existing =
+                                (0 until player.mediaItemCount)
+                                    .map {
+                                        player
+                                            .getMediaItemAt(
+                                                it,
+                                            ).mediaId
+                                    }.toSet()
+                            val session = sessions.require()
+                            player.addMediaItems(
+                                page.filterNot { it.id in existing }.map { track ->
+                                    val uri =
+                                        session.serverUrl
+                                            .toHttpUrl()
+                                            .newBuilder()
+                                            .addPathSegment("Audio")
+                                            .addPathSegment(
+                                                track.id,
+                                            ).addPathSegment("stream")
+                                            .addQueryParameter("static", "true")
+                                            .build()
+                                    MediaItem
+                                        .Builder()
+                                        .setMediaId(track.id)
+                                        .setUri(uri.toString())
+                                        .setMediaMetadata(
+                                            MediaMetadata
+                                                .Builder()
+                                                .setTitle(track.name)
+                                                .setArtist(track.artist)
+                                                .setArtworkUri(track.posterUrl?.let(Uri::parse))
+                                                .build(),
+                                        ).build()
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    parent?.let { repository.children(it) }
+                }
+            if (randomParentId != null && children !is AppResult.Success) {
+                _error.value = true
+                _loading.value = false
+                return
+            }
+            if (randomParentId != null) return
+            val tracks =
+                (children as? AppResult.Success)
+                    ?.data
+                    ?.filter { it.kind == MediaKind.Audio }
+                    ?.takeIf { it.isNotEmpty() } ?: listOf(selected).filter { it.kind == MediaKind.Audio }
+            val session = sessions.current()
+            if (session == null || tracks.isEmpty()) {
+                _error.value = true
+                _loading.value = false
+                return
+            }
+            if (randomParentId == null && player.currentMediaItem?.mediaId == itemId) {
+                _loading.value = false
+                return
+            }
+            player.shuffleModeEnabled = shuffle
+            val mediaItems =
+                tracks.map { track ->
+                    val uri =
+                        session.serverUrl
+                            .toHttpUrl()
+                            .newBuilder()
+                            .addPathSegment("Audio")
+                            .addPathSegment(track.id)
+                            .addPathSegment("stream")
+                            .addQueryParameter("static", "true")
+                            .build()
+                            .toString()
+                    MediaItem
+                        .Builder()
+                        .setMediaId(track.id)
+                        .setUri(uri)
+                        .setMediaMetadata(
+                            MediaMetadata
+                                .Builder()
+                                .setTitle(track.name)
+                                .setArtist(track.artist)
+                                .setArtworkUri(
+                                    (
+                                        track.posterUrl
+                                            ?: album?.takeIf { it.id == track.albumId }?.posterUrl
+                                    )?.let(Uri::parse),
+                                ).setAlbumTitle(album?.takeIf { it.id == track.albumId }?.name)
+                                .setExtras(
+                                    android.os.Bundle().apply {
+                                        putLong(
+                                            "durationMs",
+                                            fr.jellypilot.app.core.playback.PlaybackMath
+                                                .ticksToMs(track.runtimeTicks),
+                                        )
+                                    },
+                                ).build(),
+                        ).build()
+                }
+            player.setMediaItems(mediaItems, tracks.indexOfFirst { it.id == itemId }.coerceAtLeast(0), 0L)
+            player.prepare()
+            player.play()
+            _loading.value = false
+        }
+
+        private companion object {
+            const val QUEUE_TIMEOUT_MS = 180_000L
         }
 
         fun retry() {

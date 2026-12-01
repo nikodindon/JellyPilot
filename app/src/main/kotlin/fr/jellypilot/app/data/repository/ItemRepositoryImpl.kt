@@ -49,12 +49,14 @@ class ItemRepositoryImpl
         override suspend fun musicQueue(
             parentId: String,
             options: fr.jellypilot.app.domain.model.LibraryOptions,
-        ): AppResult<List<MediaItem>> = playableQueue(parentId, options, listOf(BaseItemKind.AUDIO))
+            onPage: suspend (List<MediaItem>) -> Unit,
+        ): AppResult<List<MediaItem>> = playableQueue(parentId, options, listOf(BaseItemKind.AUDIO), onPage)
 
         private suspend fun playableQueue(
             parentId: String,
             options: fr.jellypilot.app.domain.model.LibraryOptions,
             kinds: List<BaseItemKind>,
+            onPage: suspend (List<MediaItem>) -> Unit = {},
         ): AppResult<List<MediaItem>> =
             withContext(io) {
                 runCatchingApi {
@@ -78,7 +80,9 @@ class ItemRepositoryImpl
                                     isPlayed = if (options.unplayedOnly) false else null,
                                     enableUserData = false,
                                 ).content.items
-                        entries.addAll(page.map { it.toMediaItem(session.serverUrl) })
+                        val mapped = page.map { it.toMediaItem(session.serverUrl) }
+                        entries.addAll(mapped)
+                        onPage(mapped)
                         start += page.size
                     } while (page.size == CHILDREN_PAGE_SIZE)
                     AppResult.Success(entries.distinctBy { it.id })

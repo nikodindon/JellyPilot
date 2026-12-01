@@ -12,6 +12,43 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MusicRandomQueueTest {
     @Test
+    fun appendingLibraryPagesDoesNotRestartOrReplaceTheCurrentTrack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val player = ExoPlayer.Builder(instrumentation.targetContext).build()
+            try {
+                val first =
+                    MediaItem
+                        .Builder()
+                        .setMediaId("first")
+                        .setUri("https://example.com/first.mp3")
+                        .build()
+                player.setMediaItem(first)
+                player.seekTo(12_000L)
+                player.playWhenReady = false
+                player.shuffleModeEnabled = true
+                repeat(3) { page ->
+                    player.addMediaItems(
+                        (0 until 10).map { index ->
+                            MediaItem
+                                .Builder()
+                                .setMediaId("$page-$index")
+                                .setUri("https://example.com/$page-$index.mp3")
+                                .build()
+                        },
+                    )
+                    assertEquals("first", player.currentMediaItem?.mediaId)
+                    assertEquals(12_000L, player.currentPosition)
+                    assertEquals(false, player.playWhenReady)
+                }
+                assertEquals(31, player.mediaItemCount)
+            } finally {
+                player.release()
+            }
+        }
+    }
+
+    @Test
     fun shuffledNextTraversesAllAlbumsWithoutRepeatingTheSelectedFirstTrack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {

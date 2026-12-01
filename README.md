@@ -33,7 +33,7 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
 | Musique | Lecture MP3 directe, file d’album modifiable, aléatoire/répétition, mini-lecteur, service en arrière-plan, notification et commandes système |
 
-La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Lancée depuis un album, elle reste limitée à cet album. Le bouton suivant parcourt cette même file en mode aléatoire.
+La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Le premier morceau démarre sans attendre le catalogue complet ; les suivants sont ajoutés par pages sans interrompre la lecture. Pendant ce chargement, Suivant utilise les titres déjà ajoutés. Lancée depuis un album, la lecture reste limitée à cet album.
 | Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
 
 Les profils vidéo limités demandent un **transcodage côté serveur**, audio compris. Leur disponibilité dépend des droits Jellyfin et des capacités du serveur. « Original/automatique » laisse Jellyfin négocier le flux ; ce n’est pas une mesure automatique du débit réseau.
