@@ -52,6 +52,11 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
             currentDestination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
         }
 
+    if (showBottomBar) {
+        fr.jellypilot.app.feature.music
+            .MusicResumeEffect()
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,

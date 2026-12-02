@@ -31,17 +31,19 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse, pause en arrière-plan |
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
 | Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
-| Musique | Lecture MP3 directe, file d’album modifiable, aléatoire/répétition, mini-lecteur, service en arrière-plan, notification et commandes système |
+| Musique | Lecture MP3 directe, file modifiable, aléatoire/répétition, mini-lecteur, arrière-plan et commandes système ; restauration locale de la file, de la position et de l’ordre aléatoire après arrêt du processus |
+| Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
 
 La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Le premier morceau démarre sans attendre le catalogue complet ; les suivants sont ajoutés par pages sans interrompre la lecture. Pendant ce chargement, Suivant utilise les titres déjà ajoutés. Lancée depuis un album, la lecture reste limitée à cet album.
-| Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
+
+La file musicale est sauvegardée localement pour le serveur et le compte actifs. Elle revient **en pause** au redémarrage, sans lecture automatique. La position est enregistrée environ toutes les cinq secondes et lors des principales commandes. Si le processus est arrêté pendant le chargement du catalogue, seuls les titres déjà chargés sont restaurés. Un compteur indique le chargement en cours ; une interruption du catalogue laisse les titres disponibles et propose de réessayer.
 
 Les profils vidéo limités demandent un **transcodage côté serveur**, audio compris. Leur disponibilité dépend des droits Jellyfin et des capacités du serveur. « Original/automatique » laisse Jellyfin négocier le flux ; ce n’est pas une mesure automatique du débit réseau.
 
 ## Limites et prochaines étapes
 
 - **Pas encore de catalogue fusionné multi-serveurs.** Chaque accès reste indépendant. L’agrégation devra identifier les médias par serveur + utilisateur + identifiant, préserver cette origine jusqu’au lecteur et tolérer les serveurs indisponibles.
-- Musique : pas encore de repli transcodé, de file restaurée après arrêt du processus, ni de remontée de progression musicale vers Jellyfin.
+- Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal des épisodes reste dans la saison courante.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.
 - PiP, trickplay, téléchargements hors-ligne, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.

@@ -73,7 +73,7 @@ private fun musicSnapshot(player: Player?): MusicSnapshot =
             metadata = player.mediaMetadata,
             playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
             buffering = player.playbackState == Player.STATE_BUFFERING,
-            duration = player.duration.coerceAtLeast(0L),
+            duration = player.duration.takeIf { it > 0L } ?: (player.mediaMetadata.extras?.getLong("durationMs") ?: 0L),
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,
             index = player.currentMediaItemIndex,
@@ -91,6 +91,9 @@ fun MusicScreen(
     val controller by viewModel.controller.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val queueLoading by viewModel.queueLoading.collectAsStateWithLifecycle()
+    val queueError by viewModel.queueError.collectAsStateWithLifecycle()
+    val playbackTimedOut by MusicService.playbackTimedOut.collectAsStateWithLifecycle()
     var revision by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var showQueue by remember { mutableStateOf(false) }
@@ -149,6 +152,7 @@ fun MusicScreen(
             }
             item {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    MusicQueueStatus(queueLoading, snapshot.tracks.size, queueError, viewModel::retry)
                     CoverArtwork(
                         snapshot.metadata.artworkUri?.toString(),
                         Modifier
@@ -188,9 +192,12 @@ fun MusicScreen(
                     }
                 }
             }
-            if (error || snapshot.failed) {
+            if (error || snapshot.failed || playbackTimedOut) {
                 item {
-                    Text(stringResource(R.string.music_error), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(if (playbackTimedOut) R.string.music_network_timeout else R.string.music_error),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                     TextButton(onClick = viewModel::retry, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.action_retry))
                     }

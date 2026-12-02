@@ -29,7 +29,7 @@ class MusicViewModel
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        savedStateHandle: SavedStateHandle,
+        private val savedStateHandle: SavedStateHandle,
         private val repository: ItemRepository,
         private val sessions: SessionManager,
     ) : ViewModel() {
@@ -47,6 +47,11 @@ class MusicViewModel
         val error = _error.asStateFlow()
         private val _loading = MutableStateFlow(itemId.isNotBlank())
         val loading = _loading.asStateFlow()
+        private val _queueLoading = MutableStateFlow(false)
+        val queueLoading = _queueLoading.asStateFlow()
+        private val _queueError = MutableStateFlow(false)
+        val queueError = _queueError.asStateFlow()
+        private var loadJob: kotlinx.coroutines.Job? = null
         private val future =
             MediaController
                 .Builder(
@@ -69,29 +74,49 @@ class MusicViewModel
 
         private fun load(player: MediaController) {
             if (itemId.isBlank()) return
+            if (loadJob?.isActive == true) return
+            if (savedStateHandle.get<Boolean>("musicStarted") == true && !_queueError.value) {
+                _loading.value = false
+                return
+            }
             _loading.value = true
-            viewModelScope.launch {
-                try {
-                    withTimeoutOrNull(QUEUE_TIMEOUT_MS) { loadQueue(player) } ?: run { _error.value = true }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (_: IllegalStateException) {
-                    _error.value = true
-                } finally {
-                    _loading.value = false
+            _queueLoading.value = randomParentId != null
+            _queueError.value = false
+            loadJob =
+                viewModelScope.launch {
+                    try {
+                        withTimeoutOrNull(QUEUE_TIMEOUT_MS) { loadQueue(player) } ?: run { markLoadError() }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: IllegalStateException) {
+                        markLoadError()
+                    } finally {
+                        _loading.value = false
+                        _queueLoading.value = false
+                    }
                 }
+        }
+
+        private fun markLoadError() {
+            if (randomParentId != null && savedStateHandle.get<Boolean>("musicStarted") == true) {
+                _queueError.value = true
+            } else {
+                _error.value = true
             }
         }
 
         private suspend fun loadQueue(player: MediaController) {
             val result = repository.detail(itemId)
             if (result !is AppResult.Success) {
-                _error.value = true
+                markLoadError()
                 _loading.value = false
                 return
             }
             val selected = result.data
-            if (randomParentId != null && selected.kind == MediaKind.Audio) {
+            if (randomParentId != null &&
+                selected.kind == MediaKind.Audio &&
+                savedStateHandle.get<Boolean>("musicStarted") != true
+            ) {
                 val session = sessions.require()
                 val uri =
                     session.serverUrl
@@ -113,6 +138,7 @@ class MusicViewModel
                                 .Builder()
                                 .setTitle(selected.name)
                                 .setArtist(selected.artist)
+                                .setAlbumTitle(selected.albumName)
                                 .setArtworkUri(selected.posterUrl?.let(Uri::parse))
                                 .build(),
                         ).build(),
@@ -120,8 +146,10 @@ class MusicViewModel
                 player.shuffleModeEnabled = shuffle
                 player.prepare()
                 player.play()
+                savedStateHandle["musicStarted"] = true
                 _loading.value = false
             }
+            if (savedStateHandle.get<Boolean>("musicStarted") == true) _loading.value = false
             val parent = if (selected.kind == MediaKind.Album) selected.id else selected.albumId
             val album =
                 if (randomParentId != null) {
@@ -167,6 +195,7 @@ class MusicViewModel
                                                 .Builder()
                                                 .setTitle(track.name)
                                                 .setArtist(track.artist)
+                                                .setAlbumTitle(track.albumName)
                                                 .setArtworkUri(track.posterUrl?.let(Uri::parse))
                                                 .build(),
                                         ).build()
@@ -178,7 +207,7 @@ class MusicViewModel
                     parent?.let { repository.children(it) }
                 }
             if (randomParentId != null && children !is AppResult.Success) {
-                _error.value = true
+                markLoadError()
                 _loading.value = false
                 return
             }
@@ -225,7 +254,7 @@ class MusicViewModel
                                         track.posterUrl
                                             ?: album?.takeIf { it.id == track.albumId }?.posterUrl
                                     )?.let(Uri::parse),
-                                ).setAlbumTitle(album?.takeIf { it.id == track.albumId }?.name)
+                                ).setAlbumTitle(album?.takeIf { it.id == track.albumId }?.name ?: track.albumName)
                                 .setExtras(
                                     android.os.Bundle().apply {
                                         putLong(
@@ -240,6 +269,7 @@ class MusicViewModel
             player.setMediaItems(mediaItems, tracks.indexOfFirst { it.id == itemId }.coerceAtLeast(0), 0L)
             player.prepare()
             player.play()
+            savedStateHandle["musicStarted"] = true
             _loading.value = false
         }
 
@@ -250,7 +280,10 @@ class MusicViewModel
         fun retry() {
             _error.value = false
             _controller.value?.let {
-                if (it.playerError != null) {
+                if (it.playerError != null ||
+                    it.playbackState == androidx.media3.common.Player.STATE_IDLE &&
+                    it.mediaItemCount > 0
+                ) {
                     it.prepare()
                     it.play()
                 } else {

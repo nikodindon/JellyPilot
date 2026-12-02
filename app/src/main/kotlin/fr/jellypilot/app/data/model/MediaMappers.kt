@@ -19,7 +19,17 @@ import org.jellyfin.sdk.model.api.CollectionType as SdkCollectionType
 fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
     val primaryTag = imageTags?.get(ImageType.PRIMARY)
     val backdropTag = backdropImageTags?.firstOrNull()
-    val poster = ImageUrls.item(serverUrl, id.toString(), "Primary", primaryTag, maxWidth = 400)
+    val poster =
+        ImageUrls.item(serverUrl, id.toString(), "Primary", primaryTag, maxWidth = 400)
+            ?: albumId?.let {
+                ImageUrls.item(
+                    serverUrl,
+                    it.toString(),
+                    "Primary",
+                    albumPrimaryImageTag,
+                    maxWidth = 400,
+                )
+            }
     val backdrop = ImageUrls.item(serverUrl, id.toString(), "Backdrop", backdropTag, maxWidth = 1280)
     return MediaItem(
         id = id.toString(),
@@ -55,6 +65,7 @@ fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
         studios = studios.orEmpty().mapNotNull { it.name },
         taglines = taglines.orEmpty(),
         albumId = albumId?.toString(),
+        albumName = album,
         parentId = parentId?.toString(),
         artist = artists.orEmpty().joinToString(", ").ifBlank { null },
     )

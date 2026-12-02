@@ -17,6 +17,7 @@ n’est inclus.
 | File musicale | [music-queue.png](music-queue.png) | Morceau courant surligné, menu pour déplacer/retirer, arrêt accessible |
 | File vidéo | [video-queue.png](video-queue.png) | Titres à venir modifiables ; titre courant et historique protégés |
 | Qualité vidéo | [video-quality.png](video-quality.png) | Profils résolution/débit, sélection radio, explication du transcodage et défilement sur petit écran |
+| Reprise musicale | [music-restored-queue.png](music-restored-queue.png) | File de 4 082 titres restaurée après arrêt forcé, position/durée visibles et lecture en pause ; illustration de remplacement si aucune pochette |
 
 ## Vérification
 

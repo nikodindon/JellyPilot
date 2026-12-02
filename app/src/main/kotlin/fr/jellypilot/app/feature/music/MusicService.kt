@@ -10,26 +10,42 @@ import androidx.media3.session.MediaSessionService
 import dagger.hilt.android.AndroidEntryPoint
 import fr.jellypilot.app.core.network.ImageUrls
 import fr.jellypilot.app.core.security.SessionManager
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MusicService : MediaSessionService() {
     companion object {
+        private const val CHECKPOINT_INTERVAL_MS = 5_000L
+        private const val BUFFER_TIMEOUT_MS = 45_000L
         val currentTitle = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        val playbackTimedOut = kotlinx.coroutines.flow.MutableStateFlow(false)
     }
 
     @Inject lateinit var sessions: SessionManager
+
+    @Inject lateinit var settings: fr.jellypilot.app.core.datastore.MusicQueueStore
     private var session: MediaSession? = null
+    private var persistence: MusicQueuePersistence? = null
+    private val scope =
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
+        )
 
     override fun onCreate() {
         super.onCreate()
-        val credentials = sessions.current()
+        playbackTimedOut.value = false
+        val credentials =
+            sessions.current() ?: run {
+                stopSelf()
+                return
+            }
         val headers =
             credentials
-                ?.let {
+                .let {
                     mapOf("Authorization" to ImageUrls.authHeader(it.token, it.deviceId, it.deviceName))
-                }.orEmpty()
+                }
         val source = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers)
         val player =
             ExoPlayer
@@ -51,10 +67,13 @@ class MusicService : MediaSessionService() {
                     player: androidx.media3.common.Player,
                     events: androidx.media3.common.Player.Events,
                 ) {
+                    if (player.playbackState ==
+                        androidx.media3.common.Player.STATE_READY
+                    ) {
+                        playbackTimedOut.value = false
+                    }
                     currentTitle.value =
-                        if (player.playbackState ==
-                            androidx.media3.common.Player.STATE_IDLE
-                        ) {
+                        if (player.mediaItemCount == 0) {
                             null
                         } else {
                             player.mediaMetadata.title?.toString()
@@ -70,17 +89,70 @@ class MusicService : MediaSessionService() {
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
             )
         session = MediaSession.Builder(this, player).setSessionActivity(activity).build()
+        credentials.let { owner ->
+            val store = MusicQueuePersistence(settings, owner).also { persistence = it }
+            scope.launch {
+                try {
+                    store.restore(player)
+                } catch (_: java.io.IOException) {
+                    // Empty resume state is safe.
+                }
+                player.addListener(
+                    object : androidx.media3.common.Player.Listener {
+                        override fun onEvents(
+                            player: androidx.media3.common.Player,
+                            events: androidx.media3.common.Player.Events,
+                        ) {
+                            if (events.containsAny(
+                                    androidx.media3.common.Player.EVENT_TIMELINE_CHANGED,
+                                    androidx.media3.common.Player.EVENT_MEDIA_ITEM_TRANSITION,
+                                    androidx.media3.common.Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                                    androidx.media3.common.Player.EVENT_POSITION_DISCONTINUITY,
+                                    androidx.media3.common.Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                                    androidx.media3.common.Player.EVENT_REPEAT_MODE_CHANGED,
+                                )
+                            ) {
+                                store.checkpoint(
+                                    player,
+                                    events.contains(androidx.media3.common.Player.EVENT_TIMELINE_CHANGED),
+                                )
+                            }
+                        }
+                    },
+                )
+                var bufferingSince: Long? = null
+                while (true) {
+                    kotlinx.coroutines.delay(CHECKPOINT_INTERVAL_MS)
+                    store.checkpoint(player)
+                    if (player.playbackState == androidx.media3.common.Player.STATE_BUFFERING && player.playWhenReady) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val start = bufferingSince ?: now.also { bufferingSince = it }
+                        if (now - start >= BUFFER_TIMEOUT_MS) {
+                            player.pause()
+                            player.stop()
+                            playbackTimedOut.value = true
+                            bufferingSince = null
+                        }
+                    } else {
+                        bufferingSince = null
+                    }
+                }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
         session?.run {
+            persistence?.close(player)
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
             player.release()
             release()
         }
         session = null
         currentTitle.value = null
+        playbackTimedOut.value = false
         super.onDestroy()
     }
 }

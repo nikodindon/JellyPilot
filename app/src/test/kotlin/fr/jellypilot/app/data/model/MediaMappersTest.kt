@@ -25,6 +25,8 @@ class MediaMappersTest {
                 name = "Track",
                 type = BaseItemKind.AUDIO,
                 albumId = albumId,
+                album = "Album",
+                albumPrimaryImageTag = "album-art",
                 artists = listOf("Artist"),
                 indexNumber = 2,
             )
@@ -32,6 +34,8 @@ class MediaMappersTest {
         val mapped = track.toMediaItem("https://example.com")
         assertEquals(MediaKind.Audio, mapped.kind)
         assertEquals(albumId.toString(), mapped.albumId)
+        assertEquals("Album", mapped.albumName)
+        assertTrue(mapped.posterUrl.orEmpty().contains("/Items/$albumId/Images/Primary"))
         assertEquals("Artist", mapped.artist)
         assertEquals(2, mapped.indexNumber)
     }

@@ -11,6 +11,9 @@
 
     <!-- Common actions -->
     <string name="action_retry">Retry</string>
+    <string name="music_queue_loading_count">Loading queue… (%1$d)</string>
+    <string name="music_network_timeout">The stream is not responding. Check the network and retry, or skip to the next track.</string>
+    <string name="music_queue_load_failed">Queue loading was interrupted. Tracks already added remain available. Check the connection and retry.</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_continue">Continue</string>
     <string name="action_skip">Skip</string>

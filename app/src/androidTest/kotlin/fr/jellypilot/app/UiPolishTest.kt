@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import fr.jellypilot.app.core.designsystem.component.PlaybackQueueRow
 import fr.jellypilot.app.core.designsystem.theme.JellyPilotTheme
 import fr.jellypilot.app.core.designsystem.theme.ThemeMode
@@ -27,6 +28,29 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
+    @Test
+    fun musicQueueProgressAndPartialFailureAreActionable() {
+        var retries = 0
+        composeRule.setContent {
+            JellyPilotTheme {
+                androidx.compose.foundation.layout.Column {
+                    fr.jellypilot.app.feature.music
+                        .MusicQueueStatus(true, 800, true, { retries++ })
+                }
+            }
+        }
+        composeRule
+            .onNodeWithText(
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                    R.string.music_queue_loading_count,
+                    800,
+                ),
+            ).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.music_queue_load_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.action_retry)).performClick()
+        composeRule.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test
     fun qualitySheetSelectsALowBandwidthPreset() {
         var selected: fr.jellypilot.app.domain.model.PlaybackQuality? = null

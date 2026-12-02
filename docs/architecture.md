@@ -172,6 +172,14 @@ and full automatic episode-chain device verification remain follow-up work.
   `./gradlew ktlintCheck detekt`.
 # Qualité et accès multi-serveurs (préversion 0.2.1)
 
+## Reprise musicale locale
+
+`MusicQueueStore` conserve un snapshot dans un DataStore séparé : serveur/compte propriétaire, identifiants et métadonnées des pistes, index, position, répétition et permutation de lecture aléatoire. Aucun jeton ni URL de streaming n’y est stocké. Les URLs sont reconstruites depuis la session active à la restauration ; les snapshots d’un autre serveur/compte sont ignorés.
+
+`MusicQueuePersistence` capture le lecteur sur le thread principal, met en cache les métadonnées et sérialise les écritures sur IO via un canal confluent. Les principales commandes et un intervalle de cinq secondes déclenchent un checkpoint ; la fermeture du service envoie un dernier checkpoint. Un arrêt brutal peut perdre les dernières secondes. Une file vide efface le snapshot. La restauration n’écrase jamais un lecteur déjà rempli et ne lance pas l’audio automatiquement. `MusicResumeEffect` lie le service sur les destinations authentifiées pour afficher la file restaurée dans le mini-lecteur.
+
+Le chargement aléatoire expose son état séparément de celui du flux : les pages déjà ajoutées restent jouables si le catalogue échoue. La restauration conserve les pistes effectivement chargées ; elle ne reprend pas une pagination interrompue. Un flux bloqué en buffering pendant environ 45 secondes est arrêté avec une action Réessayer, sans modifier les réglages réseau du téléphone.
+
 - `PlaybackRequest` porte la qualité, la position et les pistes choisies. Les profils limités désactivent la copie des flux et imposent H.264/AAC, résolution et budget audio/vidéo sur le flux HLS négocié. Original conserve la négociation habituelle.
 - Le lecteur prépare un nouveau plan avant de remplacer le flux ; un échec de négociation conserve le précédent. Un échec pendant le chargement du nouveau flux affiche les commandes de reprise/qualité, sans restauration automatique de l’ancien flux.
 - Le choix de qualité est persisté après `STATE_READY`. Le changement préserve la pause, la vitesse et la position ; la restauration de piste est tentée par identifiant de flux. Les choix réellement proposés restent dépendants du flux renvoyé par Jellyfin.
