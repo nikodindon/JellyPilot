@@ -9,9 +9,9 @@ import androidx.media3.session.SessionToken
 
 /** Bind only on authenticated destinations, so a saved queue can populate the mini-player. */
 @Composable
-internal fun MusicResumeEffect() {
+internal fun MusicResumeEffect(sessionKey: String?) {
     val context = LocalContext.current
-    DisposableEffect(context) {
+    DisposableEffect(context, sessionKey) {
         val future =
             MediaController
                 .Builder(context, SessionToken(context, ComponentName(context, MusicService::class.java)))

@@ -137,6 +137,14 @@
 
     <!-- Recherche -->
     <string name="search_hint">Rechercher un film, une série…</string>
+    <string name="search_all_servers">Tous les serveurs</string>
+    <string name="search_server_expired">Cet accès est expiré ou refusé. Reconnectez ce compte dans Profil. Les autres résultats restent disponibles.</string>
+    <string name="search_server_unavailable">Ce serveur ne répond pas. Les autres résultats restent disponibles.</string>
+    <string name="search_switch_title">Ouvrir sur un autre serveur ?</string>
+    <string name="search_switch_body">Ce média appartient à %1$s. L’app vérifiera cet accès, arrêtera la musique en cours et utilisera ce compte pour ouvrir la fiche et lire le média.</string>
+    <string name="search_switch_confirm">Changer et ouvrir</string>
+    <string name="search_switch_cancel">Annuler</string>
+    <string name="search_switch_failed">Impossible de vérifier cet accès. Le compte actif reste inchangé. Vérifiez la connexion ou reconnectez ce compte dans Profil.</string>
     <string name="search_placeholder_title">Recherche bientôt disponible</string>
     <string name="search_placeholder_body">La recherche instantanée (films, séries, personnes) arrive en v0.3. En attendant, explorez vos bibliothèques.</string>
     <string name="search_placeholder_action">Explorer les bibliothèques</string>

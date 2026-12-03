@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showContent() {
         setContent {
+            val session by sessionManager.session.collectAsStateWithLifecycle()
             val settings by settingsDataStore.settings.collectAsStateWithLifecycle(
                 initialValue = AppSettings(),
             )
@@ -44,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 dynamicColor = settings.dynamicColor,
             ) {
-                JellyPilotNavHost()
+                JellyPilotNavHost(sessionKey = session?.let { "${it.serverUrl}|${it.userId}" })
             }
         }
     }

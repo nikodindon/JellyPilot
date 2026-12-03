@@ -38,7 +38,10 @@ import fr.jellypilot.app.feature.server.AddServerScreen
 import fr.jellypilot.app.feature.settings.ProfileScreen
 
 @Composable
-fun JellyPilotNavHost(modifier: Modifier = Modifier) {
+fun JellyPilotNavHost(
+    modifier: Modifier = Modifier,
+    sessionKey: String? = null,
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -54,7 +57,7 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 
     if (showBottomBar) {
         fr.jellypilot.app.feature.music
-            .MusicResumeEffect()
+            .MusicResumeEffect(sessionKey)
     }
 
     Scaffold(
@@ -157,7 +160,13 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
 
             composable<SearchRoute> {
                 SearchScreen(
-                    onOpenItem = { navController.navigate(DetailRoute(it)) },
+                    onOpenItem = { id, switched ->
+                        if (switched) {
+                            navController.navigate(HomeRoute) { popUpTo<HomeRoute> { inclusive = true } }
+                            navController.clearSavedTabs()
+                        }
+                        navController.navigate(DetailRoute(id))
+                    },
                 )
             }
 
@@ -171,11 +180,13 @@ fun JellyPilotNavHost(modifier: Modifier = Modifier) {
                         navController.navigate(HomeRoute) {
                             popUpTo<HomeRoute> { inclusive = true }
                         }
+                        navController.clearSavedTabs()
                     },
                     onSignedOut = {
                         navController.navigate(AddServerRoute) {
                             popUpTo<HomeRoute> { inclusive = true }
                         }
+                        navController.clearSavedTabs()
                     },
                 )
             }
@@ -239,4 +250,12 @@ private fun NavHostController.navigateToTab(route: Any) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+private fun NavHostController.clearSavedTabs() {
+    clearBackStack<HomeRoute>()
+    clearBackStack<LibraryRoute>()
+    clearBackStack<SearchRoute>()
+    clearBackStack<PilotRoute>()
+    clearBackStack<ProfileRoute>()
 }

@@ -29,6 +29,41 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
     @Test
+    fun searchAccountFiltersAllowAllServersAndIndividualAccounts() {
+        val first =
+            fr.jellypilot.app.domain.model
+                .SearchAccount("https://one.example", "alice", "One", "Alice")
+        val second =
+            fr.jellypilot.app.domain.model
+                .SearchAccount("https://two.example", "bob", "Two", "Bob")
+        var selected: String? = first.key
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.search.SearchAccountFilters(listOf(first, second), false, first.key, {
+                    selected =
+                        it
+                })
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.search_all_servers)).performClick()
+        composeRule.runOnIdle { assertEquals(null, selected) }
+        composeRule.onNodeWithText(second.label).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(second.key, selected) }
+    }
+
+    @Test
+    fun remoteSearchOpenCannotBeConfirmedTwiceWhileVerifyingAccess() {
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.search
+                    .SearchAccountDialog("Other · Account", true, false, {}, {})
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.search_switch_confirm)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.search_switch_cancel)).assertIsNotEnabled()
+    }
+
+    @Test
     fun musicQueueProgressAndPartialFailureAreActionable() {
         var retries = 0
         composeRule.setContent {

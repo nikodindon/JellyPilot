@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,17 +25,31 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.jellypilot.app.R
-import fr.jellypilot.app.core.designsystem.component.ErrorState
 import fr.jellypilot.app.domain.model.MediaKind
 
 @Composable
 fun SearchScreen(
-    onOpenItem: (String) -> Unit,
+    onOpenItem: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
+    LaunchedEffect(state.openedHit) {
+        state.openedHit?.let { hit ->
+            onOpenItem(hit.item.id, state.switchedAccount)
+            viewModel.consumeOpen()
+        }
+    }
+    state.pendingHit?.let { hit ->
+        SearchAccountDialog(
+            hit.account.label,
+            state.opening,
+            state.openError,
+            viewModel::confirmOpen,
+            viewModel::dismissOpen,
+        )
+    }
     Column(
         modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -47,6 +62,7 @@ fun SearchScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        SearchAccountFilters(state.accounts, state.allServers, state.selectedAccountKey, viewModel::selectAccount)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val filters =
                 listOf(
@@ -75,19 +91,32 @@ fun SearchScreen(
                     ) { Text(stringResource(R.string.search_clear_history)) }
                 }
             }
-            if (state.error != null) item { ErrorState(error = state.error!!, onRetry = viewModel::search) }
-            if (!state.loading && state.error == null) {
+            items(state.sources.filter { it.error != null }, key = { "error-${it.account.key}" }) { source ->
+                SearchServerFailure(
+                    source.account.label,
+                    source.error == fr.jellypilot.app.core.common.AppError.Unauthorized,
+                    state.loading,
+                    { viewModel.retrySource(source.account.key) },
+                )
+            }
+            if (!state.loading && state.sources.none { it.error != null }) {
                 if (state.query.isNotBlank() && state.items.isEmpty()) {
                     item { Text(stringResource(R.string.search_empty)) }
                 }
             }
-            items(state.items, key = { it.id }) { item ->
+            items(state.items, key = { it.key }) { hit ->
+                val item = hit.item
                 TextButton(onClick = {
                     viewModel.rememberQuery()
-                    onOpenItem(item.id)
+                    viewModel.open(hit)
                 }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            hit.account.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                         Text(
                             listOfNotNull(item.artist, item.seriesName, item.year?.toString()).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
@@ -96,7 +125,7 @@ fun SearchScreen(
                 }
             }
             if (state.loading) item { CircularProgressIndicator() }
-            if (!state.loading && state.items.size < state.total) {
+            if (!state.loading && state.hasMore) {
                 item {
                     TextButton(onClick = viewModel::loadMore) { Text(stringResource(R.string.search_load_more)) }
                 }

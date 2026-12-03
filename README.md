@@ -24,9 +24,9 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Domaine | Fonctionnalités implémentées |
 |---|---|
 | Connexion | Validation de l’URL, authentification classique et Quick Connect, restauration de session, configuration modifiable |
-| Plusieurs serveurs | Ajout dans Profil, accès chiffrés sur l’appareil, bascule sans ressaisie tant que le jeton reste valide, oubli d’un accès ; **un serveur actif à la fois** |
+| Plusieurs serveurs | Accès chiffrés et bascule sans ressaisie ; recherche sur tous les accès enregistrés ou un compte précis ; **un seul compte actif pour parcourir et lire** |
 | Catalogue | Accueil, bibliothèques paginées, fiches, saisons et épisodes, albums et morceaux |
-| Découverte | Recherche avec debounce, pagination, filtres de type, historique effaçable par serveur/utilisateur |
+| Découverte | Recherche multi-serveurs avec origine des résultats, pagination indépendante, résultats partiels et retry par serveur ; filtres de type et historique effaçable par serveur/utilisateur |
 | Filtres | Tri par ajout, nom, année ou note ; favoris et non-vus ; feuille avec appliquer/réinitialiser |
 | Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse, pause en arrière-plan |
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
@@ -42,7 +42,8 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 
 ## Limites et prochaines étapes
 
-- **Pas encore de catalogue fusionné multi-serveurs.** Chaque accès reste indépendant. L’agrégation devra identifier les médias par serveur + utilisateur + identifiant, préserver cette origine jusqu’au lecteur et tolérer les serveurs indisponibles.
+- **Recherche multi-serveurs disponible**, mais pas encore d’accueil ni de bibliothèques fusionnés. Le périmètre initial est le compte actif ; « Tous les serveurs » interroge les comptes dont l’accès chiffré est disponible. Les simples adresses mémorisées sans jeton nécessitent une reconnexion dans Profil.
+- Chaque résultat conserve son serveur et son compte d’origine, même si deux serveurs utilisent le même identifiant de média. Ouvrir un résultat distant demande confirmation, vérifie l’accès puis change le compte actif et arrête la musique précédente. Un accès refusé ou indisponible ne bloque pas les autres résultats.
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal des épisodes reste dans la saison courante.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.

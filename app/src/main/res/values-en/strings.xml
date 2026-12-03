@@ -137,6 +137,14 @@
 
     <!-- Search -->
     <string name="search_hint">Search movies, series…</string>
+    <string name="search_all_servers">All servers</string>
+    <string name="search_server_expired">This access has expired or was denied. Sign in again in Profile. Other results remain available.</string>
+    <string name="search_server_unavailable">This server is not responding. Other results remain available.</string>
+    <string name="search_switch_title">Open on another server?</string>
+    <string name="search_switch_body">This media belongs to %1$s. The app will verify access, stop any playing music and use this account to open the details and play the media.</string>
+    <string name="search_switch_confirm">Switch and open</string>
+    <string name="search_switch_cancel">Cancel</string>
+    <string name="search_switch_failed">Unable to verify access. The active account is unchanged. Check the connection or sign in again in Profile.</string>
     <string name="search_placeholder_title">Search coming soon</string>
     <string name="search_placeholder_body">Instant search (movies, series, people) arrives in v0.3. Meanwhile, explore your libraries.</string>
     <string name="search_placeholder_action">Explore libraries</string>

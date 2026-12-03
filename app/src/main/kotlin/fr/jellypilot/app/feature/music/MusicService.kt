@@ -28,19 +28,25 @@ class MusicService : MediaSessionService() {
     @Inject lateinit var settings: fr.jellypilot.app.core.datastore.MusicQueueStore
     private var session: MediaSession? = null
     private var persistence: MusicQueuePersistence? = null
-    private val scope =
+    private var ownerKey: String? = null
+    private var scope =
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
         )
 
     override fun onCreate() {
         super.onCreate()
+        createPlayback()
+    }
+
+    private fun createPlayback() {
         playbackTimedOut.value = false
         val credentials =
             sessions.current() ?: run {
                 stopSelf()
                 return
             }
+        ownerKey = "${credentials.serverUrl}|${credentials.userId}"
         val headers =
             credentials
                 .let {
@@ -141,9 +147,26 @@ class MusicService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        val active = sessions.current()
+        val key = active?.let { "${it.serverUrl}|${it.userId}" }
+        if (key != ownerKey) {
+            releasePlayback()
+            scope =
+                kotlinx.coroutines.CoroutineScope(
+                    kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
+                )
+            if (active != null) createPlayback()
+        }
+        return session
+    }
 
     override fun onDestroy() {
+        releasePlayback()
+        super.onDestroy()
+    }
+
+    private fun releasePlayback() {
         session?.run {
             persistence?.close(player)
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
@@ -151,8 +174,9 @@ class MusicService : MediaSessionService() {
             release()
         }
         session = null
+        persistence = null
+        ownerKey = null
         currentTitle.value = null
         playbackTimedOut.value = false
-        super.onDestroy()
     }
 }

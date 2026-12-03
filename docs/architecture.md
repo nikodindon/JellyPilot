@@ -170,7 +170,17 @@ and full automatic episode-chain device verification remain follow-up work.
 - Instrumented: one Compose test drives `LoginScreen` with mocked repositories and verifies the sign-in callback.
 - Commands: `./gradlew testDebugUnitTest`, `scripts/test-device-ui.sh <adb-serial>`,
   `./gradlew ktlintCheck detekt`.
-# Qualité et accès multi-serveurs (préversion 0.2.1)
+# Qualité, accès et recherche multi-serveurs
+
+## Recherche fédérée
+
+`FederatedSearchRepository` interroge les sessions chiffrées sans modifier la session active. Chaque requête utilise son propre couple URL/jeton. Les résultats `SearchHit` portent une origine publique `SearchAccount` (serveur + utilisateur), jamais un jeton. L’identifiant de liste combine l’origine et l’identifiant Jellyfin ; les identifiants identiques de deux sources ne sont pas fusionnés.
+
+Le ViewModel annule les requêtes obsolètes et conserve une génération, un curseur brut et une erreur par source. Les réponses sont publiées indépendamment : un serveur lent n’empêche pas d’afficher les résultats d’un autre. Retry reprend seulement le curseur de la source choisie, sans refaire les pages des autres. Une page vide termine la source, même si son total est incohérent.
+
+La lecture multi-serveurs n’est pas simultanée : une ouverture distante demande confirmation, vérifie le compte sur `/Users/Me`, puis active la session et reconstruit la navigation. Les piles d’onglets sauvegardées sont effacées à la bascule pour ne pas restaurer des écrans d’un autre compte. Le service musical reconstruit son lecteur authentifié lorsqu’un nouveau contrôleur appartient à une autre session. Les clés de cache des fiches utilisent désormais `serveur|utilisateur` dans la colonne historique `serverUrl` ; les anciennes entrées serveur-seul sont ignorées et purgées au TTL habituel, sans migration destructive de base.
+
+L’accueil et les bibliothèques restent propres au compte actif. La validation multi-source utilise deux serveurs HTTP simulés avec de faux jetons ; les tests sur téléphone vérifient l’interface et la recherche du serveur réellement configuré, pas des accès d’amis non fournis.
 
 ## Reprise musicale locale
 
@@ -185,4 +195,4 @@ Le chargement aléatoire expose son état séparément de celui du flux : les pa
 - Le choix de qualité est persisté après `STATE_READY`. Le changement préserve la pause, la vitesse et la position ; la restauration de piste est tentée par identifiant de flux. Les choix réellement proposés restent dépendants du flux renvoyé par Jellyfin.
 - `SavedSessionStore` conserve des sessions complètes chiffrées via `TokenStore`/Keystore, indexées par empreinte de l’URL et du nom utilisateur. Les métadonnées publiques de `SavedServer` restent séparées. Aucun mot de passe n’est stocké.
 - La bascule vérifie le compte sur le serveur cible avant d’activer la session, arrête la musique et reconstruit la navigation. La déconnexion retire l’accès du compte actif ; « oublier » retire l’accès mémorisé sans déconnecter la session actuellement utilisée.
-- L’agrégation de catalogue n’est **pas implémentée**. Elle nécessite des identifiants composites serveur/compte/média propagés dans les caches, images, détails, files et lecteurs, et des requêtes indépendantes des changements de session active.
+- La recherche fédérée est implémentée ; l’agrégation de l’accueil et des bibliothèques reste à faire. Les lecteurs et files restent attachés à un seul compte actif.

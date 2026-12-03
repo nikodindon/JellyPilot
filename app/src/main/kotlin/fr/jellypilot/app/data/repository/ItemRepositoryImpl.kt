@@ -332,7 +332,7 @@ class ItemRepositoryImpl
                                 userId = UUID.fromString(session.userId),
                             ).content
                             .toMediaItem(session.serverUrl)
-                    cache(item)
+                    cache(item, session)
                     AppResult.Success(item)
                 }
             }
@@ -367,25 +367,26 @@ class ItemRepositoryImpl
             flow {
                 val session = sessionManager.current() ?: return@flow
                 emitAll(
-                    cachedItemDao.observe(itemId, session.serverUrl).map { entity ->
+                    cachedItemDao.observe(itemId, "${session.serverUrl}|${session.userId}").map { entity ->
                         entity?.let { runCatching { json.decodeFromString<MediaItem>(it.payload) }.getOrNull() }
                     },
                 )
             }.flowOn(io)
 
-        private suspend fun cache(item: MediaItem) =
-            withContext(io) {
-                val session = sessionManager.current() ?: return@withContext
-                cachedItemDao.upsert(
-                    CachedItemEntity(
-                        itemId = item.id,
-                        serverUrl = session.serverUrl,
-                        payload = json.encodeToString(MediaItem.serializer(), item),
-                        updatedAt = System.currentTimeMillis(),
-                    ),
-                )
-                cachedItemDao.purgeOlderThan(System.currentTimeMillis() - CACHE_MAX_AGE_MS)
-            }
+        private suspend fun cache(
+            item: MediaItem,
+            session: fr.jellypilot.app.core.security.Session,
+        ) = withContext(io) {
+            cachedItemDao.upsert(
+                CachedItemEntity(
+                    itemId = item.id,
+                    serverUrl = "${session.serverUrl}|${session.userId}",
+                    payload = json.encodeToString(MediaItem.serializer(), item),
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+            cachedItemDao.purgeOlderThan(System.currentTimeMillis() - CACHE_MAX_AGE_MS)
+        }
 
         private companion object {
             const val CACHE_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
