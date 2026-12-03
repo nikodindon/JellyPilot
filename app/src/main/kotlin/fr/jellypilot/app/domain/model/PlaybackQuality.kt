@@ -25,6 +25,7 @@ enum class PlaybackQuality(
 }
 
 data class PlaybackRequest(
+    val offlineDownloadId: String? = null,
     val quality: PlaybackQuality = PlaybackQuality.Original,
     val positionMs: Long? = null,
     val audioStreamIndex: Int? = null,

@@ -20,6 +20,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 internal class MusicQueuePersistence(
     private val settings: MusicQueueStore,
     private val owner: Session,
+    private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository? = null,
 ) {
     private val writes = Channel<MusicQueueSnapshot?>(Channel.CONFLATED)
     private var tracks = emptyList<SavedMusicTrack>()
@@ -44,7 +45,18 @@ internal class MusicQueuePersistence(
     suspend fun restore(player: Player) {
         val saved = settings.readMusicQueue() ?: return
         if (!saved.belongsTo(owner.serverUrl, owner.userId) || player.mediaItemCount != 0) return
-        player.setMediaItems(saved.tracks.map { mediaItem(it, owner) }, saved.index, saved.positionMs)
+        val restored =
+            saved.tracks.map { track ->
+                val media = mediaItem(track, owner)
+                if (track.offlineDownloadId == null) {
+                    media
+                } else {
+                    val local = downloads?.local(track.offlineDownloadId) ?: return
+                    if (!local.first.belongsTo(owner.serverUrl, owner.userId) || local.first.item.id != track.id) return
+                    media.buildUpon().setUri(local.second).build()
+                }
+            }
+        player.setMediaItems(restored, saved.index, saved.positionMs)
         if (saved.shuffleOrder.isNotEmpty() && player is androidx.media3.exoplayer.ExoPlayer) {
             player.setShuffleOrder(
                 androidx.media3.exoplayer.source.ShuffleOrder
@@ -82,10 +94,14 @@ internal class MusicQueuePersistence(
                         metadata.albumTitle?.toString() ?: old?.album,
                         segments.getOrNull(imageIndex + 1).takeIf { imageIndex >= 0 },
                         metadata.extras?.getLong("durationMs")?.takeIf { it > 0L } ?: old?.durationMs ?: 0L,
+                        metadata.extras?.getString("offlineDownloadId"),
                     )
                 }
         }
         val currentIndex = player.currentMediaItemIndex
+        player.currentMediaItem?.mediaMetadata?.extras?.getString("offlineDownloadId")?.let {
+            downloads?.rememberPosition(it, player.currentPosition.coerceAtLeast(0L))
+        }
         tracks.getOrNull(currentIndex)?.let { track ->
             val metadata = player.mediaMetadata
             val updated =
@@ -159,8 +175,12 @@ internal class MusicQueuePersistence(
                         .setArtist(track.artist)
                         .setAlbumTitle(track.album)
                         .setArtworkUri(artwork?.let(Uri::parse))
-                        .setExtras(android.os.Bundle().apply { putLong("durationMs", track.durationMs) })
-                        .build(),
+                        .setExtras(
+                            android.os.Bundle().apply {
+                                putLong("durationMs", track.durationMs)
+                                putString("offlineDownloadId", track.offlineDownloadId)
+                            },
+                        ).build(),
                 ).build()
         }
     }

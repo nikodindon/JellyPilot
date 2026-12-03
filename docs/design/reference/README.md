@@ -19,6 +19,7 @@ n’est inclus.
 | Qualité vidéo | [video-quality.png](video-quality.png) | Profils résolution/débit, sélection radio, explication du transcodage et défilement sur petit écran |
 | Reprise musicale | [music-restored-queue.png](music-restored-queue.png) | File de 4 082 titres restaurée après arrêt forcé, position/durée visibles et lecture en pause ; illustration de remplacement si aucune pochette |
 | Petite fenêtre vidéo | [video-pip.png](video-pip.png) | Surface vidéo seule, sans menus ni contrôles plein écran ; capture limitée à la fenêtre PiP, 394×222, sans arrière-plan du téléphone |
+| Téléchargements | [downloads.png](downloads.png) | Original complet, taille et lecture locale explicites, suppression locale et notifications optionnelles ; aucun identifiant de compte affiché |
 
 ## Vérification
 

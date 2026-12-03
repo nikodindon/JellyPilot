@@ -11,6 +11,33 @@
 
     <!-- Actions communes -->
     <string name="action_retry">Réessayer</string>
+    <string name="downloads_title">Téléchargements</string>
+    <string name="download_action">Télécharger l’original</string>
+    <string name="download_added">Ajouté aux téléchargements. Retrouvez la progression dans Profil → Téléchargements.</string>
+    <string name="download_action_failed">Impossible de terminer cette action. Vérifiez le stockage et réessayez.</string>
+    <string name="download_original_warning">Le fichier original sera conservé dans le stockage privé de l’app. Une vidéo peut occuper plusieurs gigaoctets. Il n’y a pas de conversion de qualité et le serveur doit autoriser le téléchargement. La lecture hors ligne ne synchronise pas la progression avec Jellyfin.</string>
+    <string name="download_unmetered">Réseau non facturé uniquement (Wi-Fi habituel)</string>
+    <string name="downloads_account_note">Fichiers du compte actif uniquement. Les originaux disponibles se lisent sans joindre le serveur. Supprimer un fichier local ne supprime rien sur Jellyfin.</string>
+    <string name="downloads_empty">Aucun téléchargement pour ce compte. Ouvrez la fiche d’un film, d’un épisode ou d’un morceau pour en ajouter un.</string>
+    <string name="download_delete">Supprimer du téléphone</string>
+    <string name="download_delete_body">Supprimer « %1$s » et ses données partielles du téléphone ? Le fichier du serveur ne sera pas modifié.</string>
+    <string name="download_bytes">%1$d / %2$d Mio</string>
+    <string name="download_bytes_unknown">%1$d Mio — taille totale inconnue</string>
+    <string name="download_play">Lire hors ligne</string>
+    <string name="download_notifications">Autoriser les notifications de téléchargement</string>
+    <string name="download_offline_short">Hors ligne</string>
+    <string name="download_status_queued">En attente du réseau autorisé et d’Android</string>
+    <string name="download_status_running">Téléchargement en cours</string>
+    <string name="download_status_ready">Disponible hors ligne</string>
+    <string name="download_status_failed">Téléchargement interrompu</string>
+    <string name="download_status_cancelled">Annulé — données partielles conservées</string>
+    <string name="download_status_deleting">Suppression en cours…</string>
+    <string name="download_failure_access">Accès expiré ou téléchargement non autorisé par le serveur. Reconnectez ce compte si nécessaire.</string>
+    <string name="download_failure_missing">Le fichier est introuvable. Réessayez ou supprimez cette entrée.</string>
+    <string name="download_failure_storage">Espace insuffisant. Libérez de l’espace puis réessayez.</string>
+    <string name="download_failure_network">Connexion interrompue. Le transfert peut reprendre si le serveur fournit un validateur compatible.</string>
+    <string name="download_failure_server">Le serveur ou Android a refusé le transfert. Réessayez avec l’app ouverte.</string>
+    <string name="download_failure_unsupported">La réponse ne contient pas un fichier média téléchargeable.</string>
     <string name="player_pip">Passer en petite fenêtre</string>
     <string name="player_pip_unavailable">La petite fenêtre est indisponible. Vérifiez l’autorisation Picture-in-Picture dans les réglages Android.</string>
     <string name="music_queue_loading_count">Chargement de la file… (%1$d)</string>

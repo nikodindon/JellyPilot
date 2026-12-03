@@ -30,6 +30,7 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Filtres | Tri par ajout, nom, année ou note ; favoris et non-vus ; feuille avec appliquer/réinitialiser |
 | Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse ; pause lorsque le lecteur n’est plus visible, hors PiP visible |
 | Petite fenêtre vidéo | Bouton Picture-in-Picture sur les appareils compatibles Android 8+ ; passage via Accueil pendant la lecture, retour au plein écran sans redémarrage, commande lecture/pause Android |
+| Téléchargements | Fichiers originaux de films, épisodes et morceaux ; progression, annulation, reprise conditionnelle et suppression dans Profil → Téléchargements ; lecture locale vidéo/musique |
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
 | Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
 | Musique | Lecture MP3 directe, file modifiable, aléatoire/répétition, mini-lecteur, arrière-plan et commandes système ; restauration locale de la file, de la position et de l’ordre aléatoire après arrêt du processus |
@@ -48,10 +49,22 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal des épisodes reste dans la saison courante.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.
-- Trickplay, téléchargements hors-ligne, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.
+- Trickplay, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.
 - Le Picture-in-Picture dépend du support et de l’autorisation Android. Il masque les menus et le compte à rebours suivant : développer la fenêtre pour changer de qualité, consulter la file ou lancer l’épisode suivant. Quitter avec Accueil pendant une pause n’ouvre pas automatiquement une petite fenêtre.
 - Un fichier absent du serveur peut produire une erreur HTTP 500 ; le lecteur permet de passer au titre suivant dans une file.
 - La signature et la distribution d’une version de production stable restent à mettre en place.
+
+## Télécharger pour lire hors ligne
+
+1. Ouvrir la fiche d’un **film, épisode ou morceau**, puis **Télécharger l’original**. Le serveur doit autoriser les téléchargements pour ce compte.
+2. Par défaut, le transfert attend un **réseau non facturé** selon Android (généralement le Wi-Fi). Décocher cette option autorise aussi les réseaux facturés : attention à la taille des vidéos originales.
+3. Dans **Profil → Téléchargements**, consulter la progression, annuler, réessayer ou supprimer. **Lire hors ligne** apparaît seulement quand le fichier est complet et présent sur le téléphone.
+
+Les fichiers restent dans le stockage privé de l’app et sont accessibles depuis le compte d’origine. La lecture locale ne demande pas le catalogue ni un flux au serveur ; sa position est enregistrée localement, sans synchroniser la progression ou le statut vu avec Jellyfin. Une suppression ne touche jamais au fichier du serveur. Supprimer un morceau local en cours de lecture arrête sa lecture avant d’effacer le fichier.
+
+**Limites de cette première version :** originaux uniquement, pas de conversion de qualité, de téléchargement d’album/saison en lot, de pochettes conservées avec le fichier, ni de sous-titres externes téléchargés. Les pistes intégrées au fichier dépendent des codecs pris en charge par le téléphone. La reprise d’un transfert interrompu utilise un ETag fort et un Content-Range cohérent ; sinon le transfert repart de zéro. Les redirections ne sont pas suivies pour éviter de transmettre le jeton ailleurs.
+
+Android peut différer les tâches selon le réseau, la batterie et ses quotas de fond. Les notifications peuvent être autorisées depuis l’écran des téléchargements ; elles ne sont pas imposées. Une réserve de 64 Mio est conservée lors des écritures. Désinstaller l’app supprime les fichiers locaux. Le hors-ligne nécessite une session déjà enregistrée : il ne permet pas de se connecter à un nouveau compte sans serveur.
 
 ## Sécurité et confidentialité
 
@@ -84,7 +97,7 @@ Sur un téléphone personnel, utiliser le script : il remplace les APK et lance 
 
 ### Stack et conventions
 
-Kotlin 2.2.21 · Compose BOM 2025.10.01 · Media3 1.8.0 · Jellyfin SDK 1.8.0 · Hilt 2.57.2 · Room 2.7.2 · Coil 3.3.0 · Paging 3.3.6 · AGP 8.13.2 · Gradle 8.13.
+Kotlin 2.2.21 · Compose BOM 2025.10.01 · Media3 1.8.0 · Jellyfin SDK 1.8.0 · Hilt 2.57.2 · Room 2.7.2 · Coil 3.3.0 · Paging 3.3.6 · WorkManager 2.10.1 · AGP 8.13.2 · Gradle 8.13.
 
 MVVM/UDF, coroutines/Flow, couches `core`, `data`, `domain`, `feature`. Préférences et files vidéo dans DataStore ; cache métadonnées Room. Le SDK Jellyfin 1.9.x nécessite une chaîne Kotlin plus récente et n’est pas adopté ici.
 

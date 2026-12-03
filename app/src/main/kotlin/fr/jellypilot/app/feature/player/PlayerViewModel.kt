@@ -115,8 +115,10 @@ class PlayerViewModel
         private val reporter: PlaybackReporter,
         private val sessionManager: SessionManager,
         private val settings: fr.jellypilot.app.core.datastore.SettingsDataStore,
+        private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository,
     ) : ViewModel() {
         private val itemId: String = requireNotNull(savedStateHandle.get<String>("itemId"))
+        val isOffline: Boolean = savedStateHandle.get<String>("offlineDownloadId") != null
         private val randomParentId: String? = savedStateHandle.get<String>("randomParentId")
         private val authHeaders: Map<String, String> =
             sessionManager.current()?.let { session ->
@@ -125,7 +127,7 @@ class PlayerViewModel
                         ImageUrls.authHeader(session.token, session.deviceId, session.deviceName),
                 )
             } ?: emptyMap()
-        private val dataSourceFactory =
+        private val httpDataSourceFactory =
             DefaultHttpDataSource
                 .Factory()
                 .setDefaultRequestProperties(authHeaders)
@@ -133,6 +135,11 @@ class PlayerViewModel
                 .setConnectTimeoutMs(15_000)
                 .setReadTimeoutMs(30_000)
                 .setAllowCrossProtocolRedirects(true)
+        private val dataSourceFactory =
+            androidx.media3.datasource.DefaultDataSource.Factory(
+                context,
+                httpDataSourceFactory,
+            )
         private val player =
             ExoPlayer
                 .Builder(context)
@@ -245,6 +252,7 @@ class PlayerViewModel
         }
 
         fun selectQuality(quality: PlaybackQuality) {
+            if (_state.value.plan?.offlineDownloadId != null) return
             val current = _state.value
             if (released.get() || current.qualityChanging || current.quality == quality) return
             val previousPlan = current.plan
@@ -352,7 +360,16 @@ class PlayerViewModel
                     savedStateHandle.get<String>("playbackQuality")?.let(PlaybackQuality::fromStored)
                         ?: settings.current().videoQuality
                 setState { it.copy(quality = quality) }
-                when (val result = playbackRepository.prepare(itemId, PlaybackRequest(quality = quality))) {
+                when (
+                    val result =
+                        playbackRepository.prepare(
+                            itemId,
+                            PlaybackRequest(
+                                quality = quality,
+                                offlineDownloadId = savedStateHandle.get<String>("offlineDownloadId"),
+                            ),
+                        )
+                ) {
                     is AppResult.Success -> {
                         val plan = result.data
                         setState {
@@ -363,7 +380,7 @@ class PlayerViewModel
                             )
                         }
                         prepare(plan, plan.startMode, plan.startPositionMs)
-                        if (randomParentId == null) loadNextEpisode()
+                        if (randomParentId == null && plan.offlineDownloadId == null) loadNextEpisode()
                     }
                     is AppResult.Failure ->
                         setState {
@@ -485,7 +502,10 @@ class PlayerViewModel
                     reportProgress(isPaused = false)
                 }
             }
-            if (!watchedReported && PlaybackMath.shouldMarkWatched(position, duration)) {
+            if (!watchedReported &&
+                plan.offlineDownloadId == null &&
+                PlaybackMath.shouldMarkWatched(position, duration)
+            ) {
                 watchedReported = true
                 reporter.markPlayed(plan.itemId)
             }
@@ -493,6 +513,10 @@ class PlayerViewModel
 
         private fun reportProgress(isPaused: Boolean) {
             val plan = _state.value.plan ?: return
+            plan.offlineDownloadId?.let {
+                downloads.rememberPosition(it, player.currentPosition.coerceAtLeast(0L))
+                return
+            }
             val mode = activeMode ?: plan.startMode
             reporter.progress(
                 plan = plan,
@@ -666,6 +690,7 @@ class PlayerViewModel
             if (!released.compareAndSet(false, true)) return
             ticker?.cancel()
             val plan = _state.value.plan
+            plan?.offlineDownloadId?.let { downloads.rememberPosition(it, player.currentPosition.coerceAtLeast(0L)) }
             if (plan != null && startedReporting) {
                 reporter.stop(plan, player.currentPosition.coerceAtLeast(0L))
             }

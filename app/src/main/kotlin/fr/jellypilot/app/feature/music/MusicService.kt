@@ -21,11 +21,27 @@ class MusicService : MediaSessionService() {
         private const val BUFFER_TIMEOUT_MS = 45_000L
         val currentTitle = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         val playbackTimedOut = kotlinx.coroutines.flow.MutableStateFlow(false)
+        private var localPlayer: java.lang.ref.WeakReference<androidx.media3.common.Player>? = null
+
+        internal fun stopOfflineDownload(id: String) {
+            val player = localPlayer?.get() ?: return
+            if (player.currentMediaItem
+                    ?.mediaMetadata
+                    ?.extras
+                    ?.getString("offlineDownloadId") == id
+            ) {
+                player.pause()
+                player.stop()
+                player.clearMediaItems()
+            }
+        }
     }
 
     @Inject lateinit var sessions: SessionManager
 
     @Inject lateinit var settings: fr.jellypilot.app.core.datastore.MusicQueueStore
+
+    @Inject lateinit var downloads: fr.jellypilot.app.feature.downloads.DownloadRepository
     private var session: MediaSession? = null
     private var persistence: MusicQueuePersistence? = null
     private var ownerKey: String? = null
@@ -56,8 +72,12 @@ class MusicService : MediaSessionService() {
         val player =
             ExoPlayer
                 .Builder(this)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(source))
-                .setAudioAttributes(
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(
+                        androidx.media3.datasource.DefaultDataSource
+                            .Factory(this, source),
+                    ),
+                ).setAudioAttributes(
                     AudioAttributes
                         .Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -67,6 +87,8 @@ class MusicService : MediaSessionService() {
                 ).setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .build()
+        // The reference is used only on main when deleting a currently playing local file.
+        localPlayer = java.lang.ref.WeakReference(player)
         player.addListener(
             object : androidx.media3.common.Player.Listener {
                 override fun onEvents(
@@ -96,7 +118,7 @@ class MusicService : MediaSessionService() {
             )
         session = MediaSession.Builder(this, player).setSessionActivity(activity).build()
         credentials.let { owner ->
-            val store = MusicQueuePersistence(settings, owner).also { persistence = it }
+            val store = MusicQueuePersistence(settings, owner, downloads).also { persistence = it }
             scope.launch {
                 try {
                     store.restore(player)
@@ -167,6 +189,7 @@ class MusicService : MediaSessionService() {
     }
 
     private fun releasePlayback() {
+        localPlayer = null
         session?.run {
             persistence?.close(player)
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()

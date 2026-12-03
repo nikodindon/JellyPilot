@@ -213,6 +213,12 @@ private fun DetailContent(
                 onRandom = { onToggleUserData(DetailAction.Random) },
             )
         }
+        item(key = "download") {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                fr.jellypilot.app.feature.downloads
+                    .DownloadMediaAction(item)
+            }
+        }
         if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Series ||
             item.kind == fr.jellypilot.app.domain.model.MediaKind.Season ||
             item.kind == fr.jellypilot.app.domain.model.MediaKind.Album

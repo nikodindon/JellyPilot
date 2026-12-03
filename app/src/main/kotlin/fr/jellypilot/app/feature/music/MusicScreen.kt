@@ -153,6 +153,12 @@ fun MusicScreen(
             item {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     MusicQueueStatus(queueLoading, snapshot.tracks.size, queueError, viewModel::retry)
+                    if (snapshot.metadata.extras?.getString("offlineDownloadId") != null) {
+                        Text(
+                            stringResource(R.string.download_offline_short),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                     CoverArtwork(
                         snapshot.metadata.artworkUri?.toString(),
                         Modifier

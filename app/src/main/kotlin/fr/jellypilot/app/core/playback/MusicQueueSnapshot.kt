@@ -11,6 +11,7 @@ data class SavedMusicTrack(
     val album: String? = null,
     val artworkItemId: String? = null,
     val durationMs: Long = 0L,
+    val offlineDownloadId: String? = null,
 )
 
 @Serializable

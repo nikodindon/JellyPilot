@@ -48,6 +48,7 @@ data class PlaybackPlan(
     val subtitleTracks: List<PlaybackSubtitleTrack>,
     val defaultAudioIndex: Int?,
     val defaultSubtitleIndex: Int?,
+    val offlineDownloadId: String? = null,
 ) {
     val hasFallback: Boolean get() = startMode == PlaybackMode.Transcode || transcodeUrl != null
 }

@@ -56,6 +56,7 @@ import fr.jellypilot.app.core.designsystem.theme.ThemeMode
 fun ProfileScreen(
     onSignedOut: () -> Unit,
     onConnectionChanged: () -> Unit,
+    onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -105,6 +106,9 @@ fun ProfileScreen(
                 text = stringResource(R.string.profile_title),
                 style = MaterialTheme.typography.headlineMedium,
             )
+        }
+        item(key = "downloads") {
+            OutlinedButton(onClick = onOpenDownloads) { Text(stringResource(R.string.downloads_title)) }
         }
 
         item(key = "account") {

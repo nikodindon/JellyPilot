@@ -32,6 +32,7 @@ class MusicViewModel
         private val savedStateHandle: SavedStateHandle,
         private val repository: ItemRepository,
         private val sessions: SessionManager,
+        private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository,
     ) : ViewModel() {
         private val itemId = requireNotNull(savedStateHandle.get<String>("itemId"))
         private val shuffle = savedStateHandle.get<Boolean>("shuffle") ?: false
@@ -106,6 +107,10 @@ class MusicViewModel
         }
 
         private suspend fun loadQueue(player: MediaController) {
+            savedStateHandle.get<String>("offlineDownloadId")?.let { id ->
+                loadOffline(player, id)
+                return
+            }
             val result = repository.detail(itemId)
             if (result !is AppResult.Success) {
                 markLoadError()
@@ -271,6 +276,50 @@ class MusicViewModel
             player.play()
             savedStateHandle["musicStarted"] = true
             _loading.value = false
+        }
+
+        private suspend fun loadOffline(
+            player: MediaController,
+            id: String,
+        ) {
+            val local = downloads.local(id)
+            if (local == null || local.first.item.id != itemId) {
+                _error.value = true
+                return
+            }
+            val item = local.first.item
+            player.setMediaItem(
+                MediaItem
+                    .Builder()
+                    .setMediaId(item.id)
+                    .setUri(local.second)
+                    .setMediaMetadata(
+                        MediaMetadata
+                            .Builder()
+                            .setTitle(item.name)
+                            .setArtist(item.artist)
+                            .setAlbumTitle(item.albumName)
+                            .setExtras(
+                                android.os.Bundle().apply {
+                                    putString("offlineDownloadId", id)
+                                    putLong(
+                                        "durationMs",
+                                        fr.jellypilot.app.core.playback.PlaybackMath
+                                            .ticksToMs(item.runtimeTicks),
+                                    )
+                                },
+                            ).build(),
+                    ).build(),
+                fr.jellypilot.app.core.playback.PlaybackMath.resumePositionMs(
+                    fr.jellypilot.app.core.playback.PlaybackMath
+                        .msToTicks(local.first.positionMs),
+                    item.runtimeTicks,
+                ),
+            )
+            player.shuffleModeEnabled = false
+            player.prepare()
+            player.play()
+            savedStateHandle["musicStarted"] = true
         }
 
         private companion object {

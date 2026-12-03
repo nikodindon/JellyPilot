@@ -29,6 +29,35 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
     @Test
+    fun incompleteDownloadsCannotBePlayedAndOfferRetry() {
+        var retries = 0
+        val entry =
+            fr.jellypilot.app.feature.downloads.OfflineDownload(
+                "test",
+                "https://example.com",
+                "user",
+                "user",
+                "Server",
+                fr.jellypilot.app.domain.model.MediaItem(
+                    "item",
+                    "Incomplete",
+                    fr.jellypilot.app.domain.model.MediaKind.Movie,
+                ),
+                status = fr.jellypilot.app.feature.downloads.DownloadStatus.Failed,
+                failure = fr.jellypilot.app.feature.downloads.DownloadFailure.Network,
+            )
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.downloads
+                    .DownloadRow(entry, false, {}, { retries++ }, {}, {})
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.download_play)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.action_retry)).performClick()
+        composeRule.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
     fun searchAccountFiltersAllowAllServersAndIndividualAccounts() {
         val first =
             fr.jellypilot.app.domain.model

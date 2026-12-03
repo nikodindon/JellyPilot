@@ -11,6 +11,33 @@
 
     <!-- Common actions -->
     <string name="action_retry">Retry</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="download_action">Download original</string>
+    <string name="download_added">Added to downloads. Follow progress in Profile → Downloads.</string>
+    <string name="download_action_failed">Unable to complete this action. Check storage and retry.</string>
+    <string name="download_original_warning">The original file will be saved in private app storage. A video may use several gigabytes. Quality is not converted and the server must allow downloading. Offline playback does not sync progress to Jellyfin.</string>
+    <string name="download_unmetered">Unmetered network only (typical Wi-Fi)</string>
+    <string name="downloads_account_note">Active account files only. Available originals play without contacting the server. Deleting a local file does not delete anything from Jellyfin.</string>
+    <string name="downloads_empty">No downloads for this account. Open a movie, episode or track detail page to add one.</string>
+    <string name="download_delete">Delete from phone</string>
+    <string name="download_delete_body">Delete “%1$s” and its partial data from this phone? The server file will not be changed.</string>
+    <string name="download_bytes">%1$d / %2$d MiB</string>
+    <string name="download_bytes_unknown">%1$d MiB — total size unknown</string>
+    <string name="download_play">Play offline</string>
+    <string name="download_notifications">Allow download notifications</string>
+    <string name="download_offline_short">Offline</string>
+    <string name="download_status_queued">Waiting for allowed network and Android</string>
+    <string name="download_status_running">Downloading</string>
+    <string name="download_status_ready">Available offline</string>
+    <string name="download_status_failed">Download interrupted</string>
+    <string name="download_status_cancelled">Cancelled — partial data retained</string>
+    <string name="download_status_deleting">Deleting…</string>
+    <string name="download_failure_access">Access expired or downloading is not allowed by the server. Sign in again if needed.</string>
+    <string name="download_failure_missing">File not found. Retry or delete this entry.</string>
+    <string name="download_failure_storage">Not enough space. Free some storage and retry.</string>
+    <string name="download_failure_network">Connection interrupted. Resuming is possible if the server provides a compatible validator.</string>
+    <string name="download_failure_server">The server or Android refused the transfer. Retry with the app open.</string>
+    <string name="download_failure_unsupported">The response does not contain a downloadable media file.</string>
     <string name="player_pip">Enter picture-in-picture</string>
     <string name="player_pip_unavailable">Picture-in-picture is unavailable. Check its permission in Android settings.</string>
     <string name="music_queue_loading_count">Loading queue… (%1$d)</string>

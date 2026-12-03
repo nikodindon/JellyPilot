@@ -172,6 +172,18 @@ and full automatic episode-chain device verification remain follow-up work.
   `./gradlew ktlintCheck detekt`.
 # Qualité, accès et recherche multi-serveurs
 
+## Téléchargements originaux et lecture locale
+
+`DownloadRepository` crée une entrée propriétaire serveur/utilisateur et une tâche WorkManager unique. Les données de tâche contiennent uniquement l’UUID du téléchargement ; les en-têtes authentifiés sont reconstruits en mémoire depuis la session active ou son accès chiffré. Le transfert GET `/Items/{id}/Download` utilise un client sans journalisation des en-têtes et sans redirection. Aucun jeton ni URL de streaming n’est conservé dans l’index DataStore des téléchargements.
+
+Le stockage est privé (`noBackupFilesDir/downloads`), avec noms UUID contrôlés. Les octets sont écrits dans `.part`, puis synchronisés et renommés en `.media` avant de marquer l’entrée disponible. L’espace restant est vérifié avant et pendant l’écriture avec réserve de 64 Mio. Les fichiers partiels ne sont jamais proposés au lecteur. Une reprise avec ETag fort utilise Range/If-Range ; les réponses 206 incohérentes sont rejetées, et une réponse 200 remplace le partiel au lieu de l’allonger. La fermeture d’un transfert annulé annule aussi l’appel HTTP pour débloquer les lectures réseau.
+
+WorkManager applique la contrainte UNMETERED par défaut et peut effectuer deux nouvelles tentatives après un échec réseau. Le worker long utilise un service de premier plan dataSync et une notification de progression. La suppression marque l’entrée, annule la tâche puis attend son verrou de fichier avant d’effacer les fichiers et l’index. Un morceau local en lecture est arrêté avant suppression pour ne pas conserver un descripteur ouvert. Les autres comptes et les fichiers du serveur ne sont jamais supprimés.
+
+Les routes portent un UUID de téléchargement et l’identifiant du média, pas un chemin ni un jeton. L’accès local revérifie le propriétaire, le statut Ready et la longueur du fichier. `PlaybackRepositoryImpl` construit le plan vidéo depuis cet index sans appeler Jellyfin ; les lecteurs utilisent DefaultDataSource pour les URI file. Les rapports de lecture et le marquage vu distants sont désactivés pour ces plans. La musique conserve l’UUID local dans ses métadonnées et son snapshot, puis résout à nouveau le fichier autorisé lors d’une restauration.
+
+Tests : transferts HTTP simulés (reprise, remplacement, redirection, espace, annulation), vidéo H.264 générée lue sur téléphone sans appel au client Jellyfin, isolation de comptes et suppression dans un répertoire de test distinct. Le parcours réel est vérifié avec un petit MP3, sans changer les réglages réseau du téléphone. Le téléchargement de grosses vidéos, les restrictions de chaque constructeur et les longues interruptions système restent à éprouver plus largement.
+
 ## Picture-in-Picture vidéo
 
 `VideoPipController` appartient à l’activité et configure le ratio vidéo dans les limites Android, l’entrée automatique et une action lecture/pause via PendingIntent immuable et récepteur non exporté. Android 12+ utilise l’auto-entrée système ; Android 8–11 utilise `onUserLeaveHint`. Seul un lecteur vidéo préparé, non terminé et sans erreur est éligible. Une pause autorise l’entrée manuelle, mais pas l’entrée automatique avec Accueil.

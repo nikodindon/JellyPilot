@@ -50,6 +50,7 @@ class PlaybackReporter
             subtitleStreamIndex: Int?,
             isPaused: Boolean = false,
         ) {
+            if (plan.offlineDownloadId != null) return
             report("start") { session ->
                 client
                     .api(session.serverUrl, session.token)
@@ -93,6 +94,7 @@ class PlaybackReporter
             subtitleStreamIndex: Int?,
             isPaused: Boolean,
         ) {
+            if (plan.offlineDownloadId != null) return
             report("progress") { session ->
                 client
                     .api(session.serverUrl, session.token)
@@ -118,6 +120,7 @@ class PlaybackReporter
             plan: PlaybackPlan,
             positionMs: Long,
         ) {
+            if (plan.offlineDownloadId != null) return
             report("stop") { session ->
                 client
                     .api(session.serverUrl, session.token)

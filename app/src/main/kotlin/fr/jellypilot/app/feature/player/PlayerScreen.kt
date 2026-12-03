@@ -127,6 +127,12 @@ fun PlayerScreen(
     val inPip = pip.active
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var activeSheet by remember { mutableStateOf<PlayerSheet?>(null) }
+    val qualityAction: (() -> Unit)? =
+        if (viewModel.isOffline) {
+            null
+        } else {
+            { activeSheet = PlayerSheet.Quality }
+        }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     var nextCancelled by rememberSaveable { mutableStateOf(false) }
@@ -192,14 +198,14 @@ fun PlayerScreen(
                         error = state.error!!,
                         onRetry = viewModel::retry,
                         onBack = ::leave,
-                        onQuality = { activeSheet = PlayerSheet.Quality },
+                        onQuality = qualityAction,
                     )
                 state.playerError != null ->
                     PlayerPlaybackError(
                         kind = state.playerError!!,
                         onRetry = viewModel::retry,
                         onBack = ::leave,
-                        onQuality = { activeSheet = PlayerSheet.Quality },
+                        onQuality = qualityAction,
                     )
                 else -> {
                     if (state.showLoading) {
@@ -658,6 +664,7 @@ private fun PlayerTopBar(
         if (mode != null) {
             Surface(
                 onClick = onQuality,
+                enabled = plan.offlineDownloadId == null,
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(8.dp),
                 color = Color.Black.copy(alpha = 0.42f),
@@ -674,7 +681,18 @@ private fun PlayerTopBar(
                         modifier = Modifier.size(24.dp),
                     )
                     Column {
-                        Text(stringResource(qualityShortLabel(quality)), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            stringResource(
+                                if (plan.offlineDownloadId !=
+                                    null
+                                ) {
+                                    R.string.download_offline_short
+                                } else {
+                                    qualityShortLabel(quality)
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                         Text(
                             stringResource(
                                 if (mode ==
@@ -907,7 +925,7 @@ private fun PlayerPlanError(
     error: AppError,
     onRetry: () -> Unit,
     onBack: () -> Unit,
-    onQuality: () -> Unit,
+    onQuality: (() -> Unit)?,
 ) {
     PlayerErrorScaffold(
         title =
@@ -939,7 +957,7 @@ private fun PlayerPlaybackError(
     kind: PlayerErrorKind,
     onRetry: () -> Unit,
     onBack: () -> Unit,
-    onQuality: () -> Unit,
+    onQuality: (() -> Unit)?,
 ) {
     PlayerErrorScaffold(
         title = stringResource(R.string.player_error_title),

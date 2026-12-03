@@ -176,6 +176,7 @@ fun JellyPilotNavHost(
 
             composable<ProfileRoute> {
                 ProfileScreen(
+                    onOpenDownloads = { navController.navigate(DownloadsRoute) },
                     onConnectionChanged = {
                         navController.navigate(HomeRoute) {
                             popUpTo<HomeRoute> { inclusive = true }
@@ -198,6 +199,19 @@ fun JellyPilotNavHost(
                     onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
                     onPlayMusic = { itemId -> navController.navigate(MusicRoute(itemId)) },
                     onPlayRandom = { item -> navController.navigateRandomItem(item) },
+                )
+            }
+
+            composable<DownloadsRoute> {
+                fr.jellypilot.app.feature.downloads.DownloadsScreen(
+                    onBack = { navController.popBackStack() },
+                    onPlay = { entry ->
+                        if (entry.item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio) {
+                            navController.navigate(MusicRoute(entry.item.id, offlineDownloadId = entry.id))
+                        } else {
+                            navController.navigate(PlayerRoute(entry.item.id, offlineDownloadId = entry.id))
+                        }
+                    },
                 )
             }
 

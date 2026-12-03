@@ -30,6 +30,9 @@ data object PilotRoute
 data object ProfileRoute
 
 @Serializable
+data object DownloadsRoute
+
+@Serializable
 data class DetailRoute(
     val itemId: String,
 )
@@ -41,6 +44,7 @@ data class PlayerRoute(
     val favoritesOnly: Boolean = false,
     val unplayedOnly: Boolean = false,
     val queueId: String? = null,
+    val offlineDownloadId: String? = null,
 )
 
 @Serializable
@@ -50,4 +54,5 @@ data class MusicRoute(
     val randomParentId: String? = null,
     val favoritesOnly: Boolean = false,
     val unplayedOnly: Boolean = false,
+    val offlineDownloadId: String? = null,
 )

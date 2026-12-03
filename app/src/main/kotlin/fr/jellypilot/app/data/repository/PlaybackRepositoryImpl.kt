@@ -32,6 +32,7 @@ class PlaybackRepositoryImpl
         private val client: JellyfinClient,
         private val sessionManager: SessionManager,
         private val deviceProfileFactory: DeviceProfileFactory,
+        private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository,
         @IoDispatcher private val io: CoroutineDispatcher,
     ) : PlaybackRepository {
         override suspend fun prepare(
@@ -40,6 +41,7 @@ class PlaybackRepositoryImpl
         ): AppResult<PlaybackPlan> =
             withContext(io) {
                 runCatchingApi {
+                    request.offlineDownloadId?.let { return@runCatchingApi downloads.playbackPlan(it, itemId) }
                     val session = sessionManager.require()
                     val userId = UUID.fromString(session.userId)
                     val itemUuid = UUID.fromString(itemId)
