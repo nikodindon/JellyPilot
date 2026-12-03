@@ -44,6 +44,7 @@ fun DownloadsScreen(
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     var removing by remember { mutableStateOf<OfflineDownload?>(null) }
+    var pendingCancel by remember { mutableStateOf<List<String>?>(null) }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(20.dp),
@@ -52,6 +53,20 @@ fun DownloadsScreen(
         item { TextButton(onClick = onBack) { Text(stringResource(R.string.cd_back)) } }
         item { Text(stringResource(R.string.downloads_title), style = MaterialTheme.typography.headlineMedium) }
         item { Text(stringResource(R.string.downloads_account_note), style = MaterialTheme.typography.bodySmall) }
+        item { Text(stringResource(R.string.download_parallel_note), style = MaterialTheme.typography.bodySmall) }
+        if (entries.any { it.status == DownloadStatus.Queued || it.status == DownloadStatus.Running }) {
+            item {
+                TextButton(onClick = {
+                    pendingCancel =
+                        entries
+                            .filter {
+                                it.status == DownloadStatus.Queued || it.status == DownloadStatus.Running
+                            }.map { it.id }
+                }, enabled = !busy) {
+                    Text(stringResource(R.string.download_cancel_pending))
+                }
+            }
+        }
         item { DownloadNotificationPermission() }
         if (error) item { Text(stringResource(R.string.download_action_failed)) }
         if (entries.isEmpty()) item { Text(stringResource(R.string.downloads_empty)) }
@@ -84,6 +99,24 @@ fun DownloadsScreen(
             },
         )
     }
+    pendingCancel?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { pendingCancel = null },
+            title = { Text(stringResource(R.string.download_cancel_pending)) },
+            text = { Text(stringResource(R.string.download_cancel_pending_body, ids.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingCancel = null
+                    viewModel.cancelPending(ids)
+                }) { Text(stringResource(R.string.download_cancel_pending)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingCancel = null },
+                ) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -97,6 +130,8 @@ internal fun DownloadRow(
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(entry.item.name, style = MaterialTheme.typography.titleMedium)
+        val subtitle = listOfNotNull(entry.item.artist, entry.item.albumName, entry.item.seriesName).joinToString(" · ")
+        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall)
         Text(stringResource(statusLabel(entry.status)), style = MaterialTheme.typography.bodyMedium)
         Text(
             if (entry.total == null) {

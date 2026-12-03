@@ -29,6 +29,10 @@ internal fun DownloadMediaAction(
     item: MediaItem,
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
+    if (item.isDownloadGroup()) {
+        DownloadBatchAction(item)
+        return
+    }
     if (!item.canDownload()) return
     var confirm by rememberSaveable { mutableStateOf(false) }
     var unmetered by rememberSaveable { mutableStateOf(true) }
@@ -49,19 +53,7 @@ internal fun DownloadMediaAction(
             text = {
                 Column {
                     Text(stringResource(R.string.download_original_warning))
-                    Row(
-                        Modifier
-                            .heightIn(
-                                min = 48.dp,
-                            ).toggleable(value = unmetered, role = Role.Checkbox, onValueChange = {
-                                unmetered =
-                                    it
-                            }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = unmetered, onCheckedChange = null)
-                        Text(stringResource(R.string.download_unmetered))
-                    }
+                    DownloadNetworkChoice(unmetered) { unmetered = it }
                 }
             },
             confirmButton = {
@@ -76,5 +68,19 @@ internal fun DownloadMediaAction(
                 ) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+internal fun DownloadNetworkChoice(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(stringResource(R.string.download_unmetered))
     }
 }

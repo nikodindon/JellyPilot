@@ -174,6 +174,16 @@ and full automatic episode-chain device verification remain follow-up work.
 
 ## Téléchargements originaux et lecture locale
 
+### Ajout par album/saison
+
+`DownloadBatchViewModel` prépare tous les enfants paginés avant de proposer la confirmation, filtre morceaux/épisodes selon le parent et déduplique leurs identifiants. Préparer ou fermer le dialogue ne crée aucune tâche. La confirmation revérifie le propriétaire ; le dépôt contrôle à nouveau le serveur et l’utilisateur sous verrou d’ajout.
+
+Le plan pur `planDownloadBatch` ignore les entrées déjà en attente, en cours ou en suppression et les fichiers complets réellement présents. Un fichier Ready manquant est remis en attente. Les entrées annulées/échouées réutilisent leur UUID, leur validateur et leurs octets partiels. L’index est mis à jour en lot puis les tâches uniques sont programmées sans interruption liée à la fermeture de l’écran ; les données de tâche ne portent toujours que l’UUID du fichier. Ce n’est pas une transaction distribuée atomique avec WorkManager face à un arrêt brutal du processus.
+
+`DownloadSlots` limite à deux les transferts réseau dans le dépôt singleton, y compris les ajouts individuels. Les workers en attente peuvent être différés par Android. L’annulation groupée porte sur des UUID sélectionnés et revérifie atomiquement leur compte et leur statut dans le DataStore : Ready, comptes étrangers et nouvelles demandes ne sont pas annulés. Les données partielles sont conservées et aucune suppression de fichiers n’est implicite.
+
+Validation : tests de planification/dédoublonnage, refus de confirmation avant préparation ou après changement de compte, annulation de préparation, borne de concurrence et libération des créneaux, annulation sélective dans un index de test isolé. Sur téléphone, les aperçus d’un album de 12 morceaux et d’une saison de 6 épisodes ont été vérifiés puis annulés sans lancer de lot réel volumineux.
+
 `DownloadRepository` crée une entrée propriétaire serveur/utilisateur et une tâche WorkManager unique. Les données de tâche contiennent uniquement l’UUID du téléchargement ; les en-têtes authentifiés sont reconstruits en mémoire depuis la session active ou son accès chiffré. Le transfert GET `/Items/{id}/Download` utilise un client sans journalisation des en-têtes et sans redirection. Aucun jeton ni URL de streaming n’est conservé dans l’index DataStore des téléchargements.
 
 Le stockage est privé (`noBackupFilesDir/downloads`), avec noms UUID contrôlés. Les octets sont écrits dans `.part`, puis synchronisés et renommés en `.media` avant de marquer l’entrée disponible. L’espace restant est vérifié avant et pendant l’écriture avec réserve de 64 Mio. Les fichiers partiels ne sont jamais proposés au lecteur. Une reprise avec ETag fort utilise Range/If-Range ; les réponses 206 incohérentes sont rejetées, et une réponse 200 remplace le partiel au lieu de l’allonger. La fermeture d’un transfert annulé annule aussi l’appel HTTP pour débloquer les lectures réseau.

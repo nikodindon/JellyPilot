@@ -39,6 +39,8 @@ class DownloadsViewModel
 
         fun cancel(id: String) = operate { repository.cancel(id) }
 
+        fun cancelPending(ids: List<String>) = operate { repository.cancelPending(ids) }
+
         fun delete(id: String) = operate { repository.delete(id) }
 
         private fun operate(action: suspend () -> Unit) {

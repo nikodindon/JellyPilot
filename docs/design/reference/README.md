@@ -20,6 +20,7 @@ n’est inclus.
 | Reprise musicale | [music-restored-queue.png](music-restored-queue.png) | File de 4 082 titres restaurée après arrêt forcé, position/durée visibles et lecture en pause ; illustration de remplacement si aucune pochette |
 | Petite fenêtre vidéo | [video-pip.png](video-pip.png) | Surface vidéo seule, sans menus ni contrôles plein écran ; capture limitée à la fenêtre PiP, 394×222, sans arrière-plan du téléphone |
 | Téléchargements | [downloads.png](downloads.png) | Original complet, taille et lecture locale explicites, suppression locale et notifications optionnelles ; aucun identifiant de compte affiché |
+| Téléchargement d’un album | [download-album-confirm.png](download-album-confirm.png) | Nombre de fichiers avant confirmation, avertissement sur les originaux, réseau non facturé par défaut, annulation sans démarrer de transfert |
 
 ## Vérification
 

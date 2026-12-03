@@ -12,6 +12,17 @@
     <!-- Actions communes -->
     <string name="action_retry">Réessayer</string>
     <string name="downloads_title">Téléchargements</string>
+    <string name="download_album">Télécharger l’album</string>
+    <string name="download_season">Télécharger la saison</string>
+    <string name="download_batch_loading">Chargement de la liste complète… Aucun transfert ne sera lancé sans confirmation.</string>
+    <string name="download_batch_failed">Impossible de préparer la liste pour ce compte. Vérifiez la connexion puis réessayez.</string>
+    <string name="download_batch_empty">Aucun morceau ou épisode téléchargeable dans cette sélection.</string>
+    <string name="download_batch_count">%1$d fichiers repérés. Les fichiers complets et les transferts déjà en attente, en cours ou occupés seront ignorés.</string>
+    <string name="download_batch_confirm">Ajouter les fichiers</string>
+    <string name="download_batch_result">Ajoutés : %1$d · Déjà disponibles ou occupés : %2$d. Retrouvez-les dans Profil → Téléchargements.</string>
+    <string name="download_parallel_note">Deux transferts au maximum en parallèle. Android peut les différer selon le réseau et la batterie.</string>
+    <string name="download_cancel_pending">Annuler les transferts en attente ou en cours</string>
+    <string name="download_cancel_pending_body">Annuler jusqu’à %1$d transferts de cette sélection ? Les fichiers déjà terminés ne seront pas modifiés. Les données partielles resteront sur le téléphone pour une reprise éventuelle ; utilisez Supprimer pour libérer leur espace.</string>
     <string name="download_action">Télécharger l’original</string>
     <string name="download_added">Ajouté aux téléchargements. Retrouvez la progression dans Profil → Téléchargements.</string>
     <string name="download_action_failed">Impossible de terminer cette action. Vérifiez le stockage et réessayez.</string>
@@ -26,7 +37,7 @@
     <string name="download_play">Lire hors ligne</string>
     <string name="download_notifications">Autoriser les notifications de téléchargement</string>
     <string name="download_offline_short">Hors ligne</string>
-    <string name="download_status_queued">En attente du réseau autorisé et d’Android</string>
+    <string name="download_status_queued">En attente de son tour, du réseau autorisé ou d’Android</string>
     <string name="download_status_running">Téléchargement en cours</string>
     <string name="download_status_ready">Disponible hors ligne</string>
     <string name="download_status_failed">Téléchargement interrompu</string>

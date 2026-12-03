@@ -29,6 +29,50 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
     @Test
+    fun downloadBatchShowsCountAndWaitsForConfirmation() {
+        var confirmed = 0
+        val parent = MediaItem("album", "Test album", MediaKind.Album)
+        val preview =
+            fr.jellypilot.app.feature.downloads.DownloadBatchPreview(
+                parent,
+                "https://example.com",
+                "user",
+                items = listOf(MediaItem("one", "One", MediaKind.Audio), MediaItem("two", "Two", MediaKind.Audio)),
+                loading = false,
+            )
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.downloads
+                    .DownloadBatchDialog(preview, true, {}, { confirmed++ }, {}, {})
+            }
+        }
+        composeRule
+            .onNodeWithText(
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.download_batch_count, 2),
+            ).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(0, confirmed) }
+        composeRule.onNodeWithText(text(R.string.download_batch_confirm)).performClick()
+        composeRule.runOnIdle { assertEquals(1, confirmed) }
+    }
+
+    @Test
+    fun downloadBatchCannotStartWhilePreparing() {
+        val preview =
+            fr.jellypilot.app.feature.downloads.DownloadBatchPreview(
+                MediaItem("season", "Season", MediaKind.Season),
+                "https://example.com",
+                "user",
+            )
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.downloads
+                    .DownloadBatchDialog(preview, true, {}, {}, {}, {})
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.download_batch_confirm)).assertIsNotEnabled()
+    }
+
+    @Test
     fun incompleteDownloadsCannotBePlayedAndOfferRetry() {
         var retries = 0
         val entry =

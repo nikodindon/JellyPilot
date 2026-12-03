@@ -43,6 +43,44 @@ import java.util.UUID
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class OfflinePlaybackTest {
     @Test
+    fun cancellingSelectedTransfersPreservesReadyFilesAndOtherAccounts() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val index = File(context.cacheDir, "cancel-test-${UUID.randomUUID()}.preferences_pb")
+            val store = DownloadStore(PreferenceDataStoreFactory.create { index })
+            val base =
+                OfflineDownload(
+                    "selected",
+                    "https://one.example",
+                    "alice",
+                    "Alice",
+                    "Server",
+                    MediaItem("item", "Track", MediaKind.Audio),
+                    bytes = 123L,
+                )
+            store.putAll(
+                listOf(
+                    base,
+                    base.copy(id = "complete", status = DownloadStatus.Ready),
+                    base.copy(id = "other-account", userId = "bob"),
+                    base.copy(id = "new-request"),
+                ),
+            )
+            val cancelled =
+                store.cancelActive(
+                    base.serverUrl,
+                    base.userId,
+                    setOf("selected", "complete", "other-account"),
+                )
+            assertEquals(listOf("selected"), cancelled)
+            assertEquals(DownloadStatus.Cancelled, store.find("selected")?.status)
+            assertEquals(123L, store.find("selected")?.bytes)
+            assertEquals(DownloadStatus.Ready, store.find("complete")?.status)
+            assertEquals(DownloadStatus.Queued, store.find("other-account")?.status)
+            assertEquals(DownloadStatus.Queued, store.find("new-request")?.status)
+        }
+
+    @Test
     fun localVideoLoadsWithoutServerAndIsIsolatedFromOtherAccounts() =
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()

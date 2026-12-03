@@ -12,6 +12,17 @@
     <!-- Common actions -->
     <string name="action_retry">Retry</string>
     <string name="downloads_title">Downloads</string>
+    <string name="download_album">Download album</string>
+    <string name="download_season">Download season</string>
+    <string name="download_batch_loading">Loading the complete list… No transfer starts until you confirm.</string>
+    <string name="download_batch_failed">Unable to prepare the list for this account. Check the connection and retry.</string>
+    <string name="download_batch_empty">No downloadable tracks or episodes in this selection.</string>
+    <string name="download_batch_count">%1$d files found. Complete files and transfers already queued, running or busy will be skipped.</string>
+    <string name="download_batch_confirm">Add files</string>
+    <string name="download_batch_result">Added: %1$d · Already available or busy: %2$d. Find them in Profile → Downloads.</string>
+    <string name="download_parallel_note">At most two concurrent transfers. Android may defer them depending on network and battery conditions.</string>
+    <string name="download_cancel_pending">Cancel queued or running transfers</string>
+    <string name="download_cancel_pending_body">Cancel up to %1$d transfers from this selection? Completed files will not be changed. Partial data stays on this phone for possible resuming; use Delete to free its space.</string>
     <string name="download_action">Download original</string>
     <string name="download_added">Added to downloads. Follow progress in Profile → Downloads.</string>
     <string name="download_action_failed">Unable to complete this action. Check storage and retry.</string>
@@ -26,7 +37,7 @@
     <string name="download_play">Play offline</string>
     <string name="download_notifications">Allow download notifications</string>
     <string name="download_offline_short">Offline</string>
-    <string name="download_status_queued">Waiting for allowed network and Android</string>
+    <string name="download_status_queued">Waiting for a slot, allowed network or Android</string>
     <string name="download_status_running">Downloading</string>
     <string name="download_status_ready">Available offline</string>
     <string name="download_status_failed">Download interrupted</string>

@@ -2,12 +2,6 @@ package fr.jellypilot.app.feature.downloads
 
 import android.content.Context
 import android.net.Uri
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.jellypilot.app.core.datastore.SavedServer
 import fr.jellypilot.app.core.network.ImageUrls
@@ -47,53 +41,87 @@ class DownloadRepository
         private val locks = ConcurrentHashMap<String, Mutex>()
         private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val transfer = DownloadTransfer()
+        private val enqueueMutex = Mutex()
+        private val slots = DownloadSlots()
+        private val scheduler = DownloadScheduler(context)
 
         suspend fun enqueue(
             item: MediaItem,
             unmeteredOnly: Boolean,
-        ): String =
+        ): String = queue(listOf(item), unmeteredOnly, sessions.require()).ids.single()
+
+        suspend fun enqueueBatch(
+            items: List<MediaItem>,
+            unmeteredOnly: Boolean,
+            serverUrl: String,
+            userId: String,
+        ): DownloadBatchResult {
+            val owner = sessions.require()
+            check(owner.serverUrl == serverUrl && owner.userId == userId)
+            return queue(items, unmeteredOnly, owner).result
+        }
+
+        private suspend fun queue(
+            items: List<MediaItem>,
+            unmeteredOnly: Boolean,
+            owner: Session,
+        ): DownloadBatchPlan =
             withContext(Dispatchers.IO) {
-                require(item.canDownload())
-                val owner = sessions.require()
-                val existing =
-                    entries.first().firstOrNull {
-                        it.belongsTo(owner.serverUrl, owner.userId) &&
-                            it.item.id == item.id
-                    }
-                if (existing != null &&
-                    existing.status in listOf(DownloadStatus.Queued, DownloadStatus.Running, DownloadStatus.Ready)
-                ) {
-                    return@withContext existing.id
-                }
-                val id = existing?.id ?: UUID.randomUUID().toString()
-                val metadata = item.copy(posterUrl = null, backdropUrl = null, overview = null, people = emptyList())
-                val entry =
-                    existing?.copy(status = DownloadStatus.Queued, failure = null, unmeteredOnly = unmeteredOnly)
-                        ?: OfflineDownload(
-                            id,
+                enqueueMutex.withLock {
+                    check(
+                        sessions.current()?.let {
+                            it.serverUrl == owner.serverUrl && it.userId == owner.userId
+                        } == true,
+                    )
+                    require(items.isNotEmpty() && items.all { it.canDownload() })
+                    val template =
+                        OfflineDownload(
+                            "",
                             owner.serverUrl,
                             owner.userId,
                             owner.userName,
                             owner.serverName,
-                            metadata,
+                            items.first(),
                             unmeteredOnly,
                         )
-                store.put(entry)
-                schedule(entry)
-                id
+                    val plan =
+                        planDownloadBatch(
+                            template,
+                            items,
+                            entries.first(),
+                        ) { validDownloadFile(it, file(it.id, false)) }
+                    // Finish the local enqueue transaction even if its detail screen closes midway.
+                    withContext(NonCancellable) {
+                        store.putAll(plan.entries)
+                        plan.entries.forEach { entry ->
+                            try {
+                                scheduler.enqueue(entry)
+                            } catch (_: IllegalStateException) {
+                                workerFailed(entry.id)
+                            }
+                        }
+                    }
+                    plan
+                }
             }
 
         suspend fun retry(id: String) {
             val entry = owned(id) ?: return
             store.update(id) { it.copy(status = DownloadStatus.Queued, failure = null) }
-            schedule(entry)
+            scheduler.enqueue(entry)
         }
 
         suspend fun cancel(id: String) {
             if (owned(id) == null) return
             store.update(id) { it.copy(status = DownloadStatus.Cancelled) }
-            WorkManager.getInstance(context).cancelUniqueWork(workName(id))
+            scheduler.cancel(id)
         }
+
+        suspend fun cancelPending(ids: List<String>) =
+            withContext(Dispatchers.IO + NonCancellable) {
+                val owner = sessions.require()
+                store.cancelActive(owner.serverUrl, owner.userId, ids.toSet()).forEach(scheduler::cancel)
+            }
 
         suspend fun delete(id: String) =
             withContext(Dispatchers.IO + NonCancellable) {
@@ -103,7 +131,7 @@ class DownloadRepository
                         .stopOfflineDownload(id)
                 }
                 store.update(id) { it.copy(status = DownloadStatus.Deleting) }
-                WorkManager.getInstance(context).cancelUniqueWork(workName(id))
+                scheduler.cancel(id)
                 mutex(id).withLock {
                     try {
                         listOf(file(id, true), file(id, false)).forEach {
@@ -125,7 +153,7 @@ class DownloadRepository
             withContext(Dispatchers.IO) {
                 val entry = owned(id) ?: return@withContext null
                 val media = file(id, false)
-                if (entry.status != DownloadStatus.Ready || !validFile(entry, media)) {
+                if (entry.status != DownloadStatus.Ready || !validDownloadFile(entry, media)) {
                     if (entry.status ==
                         DownloadStatus.Ready
                     ) {
@@ -135,11 +163,6 @@ class DownloadRepository
                 }
                 entry to Uri.fromFile(media)
             }
-
-        private fun validFile(
-            entry: OfflineDownload,
-            file: File,
-        ): Boolean = file.isFile && file.length() == entry.bytes && entry.bytes > 0L
 
         fun rememberPosition(
             id: String,
@@ -194,6 +217,11 @@ class DownloadRepository
 
         /** Returns true on completion, false for a retryable transfer failure. */
         suspend fun transfer(
+            id: String,
+            onProgress: suspend (OfflineDownload) -> Unit,
+        ): Boolean = slots.run { transferLocked(id, onProgress) }
+
+        private suspend fun transferLocked(
             id: String,
             onProgress: suspend (OfflineDownload) -> Unit,
         ): Boolean =
@@ -319,20 +347,6 @@ class DownloadRepository
                 entry.belongsTo(it.serverUrl, it.userId)
             }
 
-        private fun schedule(entry: OfflineDownload) {
-            val request =
-                OneTimeWorkRequestBuilder<DownloadWorker>()
-                    .setInputData(workDataOf("id" to entry.id))
-                    .setConstraints(
-                        Constraints
-                            .Builder()
-                            .setRequiredNetworkType(
-                                if (entry.unmeteredOnly) NetworkType.UNMETERED else NetworkType.CONNECTED,
-                            ).build(),
-                    ).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(workName(entry.id), ExistingWorkPolicy.REPLACE, request)
-        }
-
         private fun mutex(id: String): Mutex = locks.getOrPut(id) { Mutex() }
 
         private fun file(
@@ -342,6 +356,4 @@ class DownloadRepository
             require(UUID.fromString(id).toString() == id)
             return File(directory, id + if (partial) ".part" else ".media")
         }
-
-        private fun workName(id: String) = "offline-$id"
     }

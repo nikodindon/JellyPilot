@@ -32,8 +32,14 @@ class DownloadStore
         suspend fun find(id: String): OfflineDownload? = entries.first().firstOrNull { it.id == id }
 
         suspend fun put(entry: OfflineDownload) {
+            putAll(listOf(entry))
+        }
+
+        suspend fun putAll(entries: List<OfflineDownload>) {
+            val ids = entries.map { it.id }.toSet()
             dataStore.edit { prefs ->
-                prefs[key] = json.encodeToString(decode(prefs[key]).filterNot { it.id == entry.id } + entry)
+                prefs[key] =
+                    json.encodeToString(decode(prefs[key]).filterNot { it.id in ids } + entries)
             }
         }
 
@@ -51,6 +57,29 @@ class DownloadStore
                 prefs[key] =
                     json.encodeToString(decode(prefs[key]).filterNot { it.id == id })
             }
+        }
+
+        suspend fun cancelActive(
+            serverUrl: String,
+            userId: String,
+            ids: Set<String>,
+        ): List<String> {
+            val cancelled = mutableListOf<String>()
+            dataStore.edit { prefs ->
+                prefs[key] =
+                    json.encodeToString(
+                        decode(prefs[key]).map { entry ->
+                            val active = entry.status in listOf(DownloadStatus.Queued, DownloadStatus.Running)
+                            if (entry.id in ids && entry.belongsTo(serverUrl, userId) && active) {
+                                cancelled.add(entry.id)
+                                entry.copy(status = DownloadStatus.Cancelled, failure = null)
+                            } else {
+                                entry
+                            }
+                        },
+                    )
+            }
+            return cancelled
         }
 
         private fun decode(raw: String?): List<OfflineDownload> =
