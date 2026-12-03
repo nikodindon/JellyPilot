@@ -23,7 +23,9 @@ class VideoPipController(
 ) {
     private val _active = MutableStateFlow(false)
     val active = _active.asStateFlow()
-    val supported: Boolean by lazy { activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
+    val supported: Boolean by lazy {
+        activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
     private var eligible = false
     private var playing = false
     private var toggle: (() -> Unit)? = null
