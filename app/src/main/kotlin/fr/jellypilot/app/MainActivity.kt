@@ -18,6 +18,11 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    val videoPip by lazy {
+        fr.jellypilot.app.feature.player
+            .VideoPipController(this)
+    }
+
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
 
@@ -26,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        videoPip.attach()
         enableEdgeToEdge()
         lifecycleScope.launch {
             // A restored NavHost can reopen a protected screen without going through Splash.
@@ -33,6 +39,24 @@ class MainActivity : ComponentActivity() {
             if (sessionManager.current() == null) sessionManager.restore()
             showContent()
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        videoPip.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        inPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig)
+        videoPip.onModeChanged(inPictureInPictureMode)
+    }
+
+    override fun onDestroy() {
+        videoPip.close()
+        super.onDestroy()
     }
 
     private fun showContent() {

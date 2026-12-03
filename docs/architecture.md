@@ -172,6 +172,14 @@ and full automatic episode-chain device verification remain follow-up work.
   `./gradlew ktlintCheck detekt`.
 # Qualité, accès et recherche multi-serveurs
 
+## Picture-in-Picture vidéo
+
+`VideoPipController` appartient à l’activité et configure le ratio vidéo dans les limites Android, l’entrée automatique et une action lecture/pause via PendingIntent immuable et récepteur non exporté. Android 12+ utilise l’auto-entrée système ; Android 8–11 utilise `onUserLeaveHint`. Seul un lecteur vidéo préparé, non terminé et sans erreur est éligible. Une pause autorise l’entrée manuelle, mais pas l’entrée automatique avec Accueil.
+
+L’activité déclare le support PiP et prend en charge les changements de taille/orientation sans recréation. Le lecteur et sa surface restent les mêmes ; les overlays Compose, feuilles, erreurs et compte à rebours sont masqués dans la petite fenêtre. Les sous-titres natifs du PlayerView restent disponibles. La lecture continue lorsque l’activité est visible en PiP (état STARTED/PAUSED), tandis que ON_STOP conserve la pause de sécurité existante, notamment lorsque la fenêtre n’est plus visible. La fermeture du lecteur libère sa configuration PiP et désactive l’auto-entrée sur les autres écrans.
+
+L’expansion restaure les contrôles plein écran. L’enchaînement automatique est différé jusqu’à cette expansion ; aucune navigation vers un autre épisode n’est déclenchée depuis la petite fenêtre. Les réglages système PiP du téléphone ne sont pas modifiés par l’app ou les tests.
+
 ## Recherche fédérée
 
 `FederatedSearchRepository` interroge les sessions chiffrées sans modifier la session active. Chaque requête utilise son propre couple URL/jeton. Les résultats `SearchHit` portent une origine publique `SearchAccount` (serveur + utilisateur), jamais un jeton. L’identifiant de liste combine l’origine et l’identifiant Jellyfin ; les identifiants identiques de deux sources ne sont pas fusionnés.

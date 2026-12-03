@@ -11,6 +11,8 @@
 
     <!-- Common actions -->
     <string name="action_retry">Retry</string>
+    <string name="player_pip">Enter picture-in-picture</string>
+    <string name="player_pip_unavailable">Picture-in-picture is unavailable. Check its permission in Android settings.</string>
     <string name="music_queue_loading_count">Loading queue… (%1$d)</string>
     <string name="music_network_timeout">The stream is not responding. Check the network and retry, or skip to the next track.</string>
     <string name="music_queue_load_failed">Queue loading was interrupted. Tracks already added remain available. Check the connection and retry.</string>

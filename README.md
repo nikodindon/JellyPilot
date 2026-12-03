@@ -28,7 +28,8 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Catalogue | Accueil, bibliothèques paginées, fiches, saisons et épisodes, albums et morceaux |
 | Découverte | Recherche multi-serveurs avec origine des résultats, pagination indépendante, résultats partiels et retry par serveur ; filtres de type et historique effaçable par serveur/utilisateur |
 | Filtres | Tri par ajout, nom, année ou note ; favoris et non-vus ; feuille avec appliquer/réinitialiser |
-| Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse, pause en arrière-plan |
+| Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse ; pause lorsque le lecteur n’est plus visible, hors PiP visible |
+| Petite fenêtre vidéo | Bouton Picture-in-Picture sur les appareils compatibles Android 8+ ; passage via Accueil pendant la lecture, retour au plein écran sans redémarrage, commande lecture/pause Android |
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
 | Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
 | Musique | Lecture MP3 directe, file modifiable, aléatoire/répétition, mini-lecteur, arrière-plan et commandes système ; restauration locale de la file, de la position et de l’ordre aléatoire après arrêt du processus |
@@ -47,7 +48,8 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal des épisodes reste dans la saison courante.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.
-- PiP, trickplay, téléchargements hors-ligne, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.
+- Trickplay, téléchargements hors-ligne, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.
+- Le Picture-in-Picture dépend du support et de l’autorisation Android. Il masque les menus et le compte à rebours suivant : développer la fenêtre pour changer de qualité, consulter la file ou lancer l’épisode suivant. Quitter avec Accueil pendant une pause n’ouvre pas automatiquement une petite fenêtre.
 - Un fichier absent du serveur peut produire une erreur HTTP 500 ; le lecteur permet de passer au titre suivant dans une file.
 - La signature et la distribution d’une version de production stable restent à mettre en place.
 

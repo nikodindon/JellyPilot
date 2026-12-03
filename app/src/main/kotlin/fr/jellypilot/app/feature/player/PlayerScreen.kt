@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
@@ -54,7 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,16 +66,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
@@ -83,7 +78,6 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import fr.jellypilot.app.R
 import fr.jellypilot.app.core.common.AppError
-import fr.jellypilot.app.core.util.findActivity
 import fr.jellypilot.app.core.util.formatPlaybackTime
 import fr.jellypilot.app.core.util.playbackSpeedLabel
 import fr.jellypilot.app.domain.model.PlaybackMode
@@ -92,6 +86,11 @@ import fr.jellypilot.app.domain.model.PlaybackQuality
 import kotlinx.coroutines.delay
 
 private enum class PlayerSheet { Audio, Subtitles, Speed, Queue, Quality }
+
+private data class PlayerQueueActions(
+    val next: () -> Unit,
+    val retry: () -> Unit,
+)
 
 private const val BUFFER_TIMEOUT_MS = 60_000L
 private const val NEXT_EPISODE_SECONDS = 10
@@ -124,14 +123,20 @@ fun PlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val activity = context.findActivity()
-    val view = LocalView.current
+    val pip = rememberPlayerPip(viewModel, state)
+    val inPip = pip.active
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var activeSheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     var nextCancelled by rememberSaveable { mutableStateOf(false) }
+    val nextBlocked = nextPlaybackBlocked(inPip, activeSheet != null)
+    LaunchedEffect(inPip) {
+        activeSheet = null
+        scrubPositionMs = null
+        seekFeedback = null
+        controlsVisible = true
+    }
 
     BufferTimeoutEffect(state.isBuffering, viewModel::onBufferTimeout)
 
@@ -140,32 +145,13 @@ fun PlayerScreen(
         onBack()
     }
 
-    BackHandler { leave() }
+    BackHandler(enabled = !inPip) { leave() }
 
-    DisposableEffect(activity, view) {
-        val controller = activity?.let { WindowCompat.getInsetsController(it.window, view) }
-        controller?.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    DisposableEffect(view) {
-        val previous = view.keepScreenOn
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = previous }
-    }
+    PlayerWindowEffect()
 
     PlayerLifecycleEffect(viewModel)
 
-    LaunchedEffect(state.isPlaying, controlsVisible, activeSheet) {
-        if (controlsVisible && state.isPlaying && activeSheet == null) {
-            delay(CONTROLS_TIMEOUT_MS)
-            if (state.isPlaying && activeSheet == null) controlsVisible = false
-        }
-    }
+    PlayerControlsAutoHide(state.isPlaying, controlsVisible, activeSheet != null) { controlsVisible = false }
 
     LaunchedEffect(state.isPlaying, state.isEnded) {
         if (!state.isPlaying) controlsVisible = true
@@ -186,8 +172,8 @@ fun PlayerScreen(
     ) {
         val plan = state.plan
         if (plan != null) {
-            PlayerSurface(viewModel = viewModel)
-            if (!controlsVisible) {
+            PlayerSurface(viewModel = viewModel, inPip = inPip)
+            if (!controlsVisible && !inPip) {
                 PlayerTapLayer(
                     onTap = { controlsVisible = true },
                     onDoubleTap = { deltaMs ->
@@ -199,100 +185,106 @@ fun PlayerScreen(
             }
         }
 
-        when {
-            state.error != null ->
-                PlayerPlanError(
-                    error = state.error!!,
-                    onRetry = viewModel::retry,
-                    onBack = ::leave,
-                    onQuality = { activeSheet = PlayerSheet.Quality },
-                )
-            state.playerError != null ->
-                PlayerPlaybackError(
-                    kind = state.playerError!!,
-                    onRetry = viewModel::retry,
-                    onBack = ::leave,
-                    onQuality = { activeSheet = PlayerSheet.Quality },
-                )
-            else -> {
-                if (state.showLoading) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .align(Alignment.Center)
-                                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                                .padding(horizontal = 22.dp, vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(34.dp),
-                        )
-                        if (state.isLoading || state.qualityChanging) {
-                            Text(
-                                text =
-                                    stringResource(
-                                        if (state.qualityChanging) {
-                                            R.string.player_quality_changing
-                                        } else {
-                                            R.string.player_loading
-                                        },
-                                    ),
+        if (!inPip) {
+            when {
+                state.error != null ->
+                    PlayerPlanError(
+                        error = state.error!!,
+                        onRetry = viewModel::retry,
+                        onBack = ::leave,
+                        onQuality = { activeSheet = PlayerSheet.Quality },
+                    )
+                state.playerError != null ->
+                    PlayerPlaybackError(
+                        kind = state.playerError!!,
+                        onRetry = viewModel::retry,
+                        onBack = ::leave,
+                        onQuality = { activeSheet = PlayerSheet.Quality },
+                    )
+                else -> {
+                    if (state.showLoading) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 22.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(
                                 color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(34.dp),
                             )
+                            if (state.isLoading || state.qualityChanging) {
+                                Text(
+                                    text =
+                                        stringResource(
+                                            if (state.qualityChanging) {
+                                                R.string.player_quality_changing
+                                            } else {
+                                                R.string.player_loading
+                                            },
+                                        ),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
-                }
 
-                AnimatedVisibility(
-                    visible = controlsVisible && plan != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    PlayerControls(
-                        state = state,
-                        scrubPositionMs = scrubPositionMs,
-                        onScrub = { scrubPositionMs = it },
-                        onScrubFinished = {
-                            scrubPositionMs?.let(viewModel::seekTo)
-                            scrubPositionMs = null
-                        },
-                        onBack = ::leave,
-                        onTogglePlayPause = {
-                            viewModel.togglePlayPause()
-                            controlsVisible = true
-                        },
-                        onSkip = viewModel::skipBy,
-                        onOpenSheet = { activeSheet = it },
-                        onTapBackground = { controlsVisible = false },
-                        onQueueNext = { playNextVideo(viewModel, onPlayNext) },
-                        onQueueRetry = viewModel::loadVideoQueue,
-                    )
-                }
+                    AnimatedVisibility(
+                        visible = controlsVisible && plan != null,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        PlayerControls(
+                            state = state,
+                            scrubPositionMs = scrubPositionMs,
+                            onScrub = { scrubPositionMs = it },
+                            onScrubFinished = {
+                                scrubPositionMs?.let(viewModel::seekTo)
+                                scrubPositionMs = null
+                            },
+                            onBack = ::leave,
+                            onTogglePlayPause = {
+                                viewModel.togglePlayPause()
+                                controlsVisible = true
+                            },
+                            onSkip = viewModel::skipBy,
+                            onOpenSheet = { activeSheet = it },
+                            onTapBackground = { controlsVisible = false },
+                            queueActions =
+                                PlayerQueueActions(
+                                    { playNextVideo(viewModel, onPlayNext) },
+                                    viewModel::loadVideoQueue,
+                                ),
+                            onPip = pip.enter,
+                        )
+                    }
 
-                AnimatedVisibility(
-                    visible = seekFeedback != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.Center),
-                ) {
-                    SeekFeedbackPill(deltaMs = seekFeedback?.deltaMs ?: 0L)
+                    AnimatedVisibility(
+                        visible = seekFeedback != null,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        SeekFeedbackPill(deltaMs = seekFeedback?.deltaMs ?: 0L)
+                    }
                 }
             }
+            VideoQueueErrorControls(
+                state = state,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp),
+                onNext = { playNextVideo(viewModel, onPlayNext) },
+                onRetry = viewModel::loadVideoQueue,
+                onOpen = { activeSheet = PlayerSheet.Queue },
+            )
         }
-        VideoQueueErrorControls(
-            state = state,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp),
-            onNext = { playNextVideo(viewModel, onPlayNext) },
-            onRetry = viewModel::loadVideoQueue,
-            onOpen = { activeSheet = PlayerSheet.Queue },
-        )
     }
 
-    if (shouldOfferNextPlayback(state, nextCancelled, activeSheet != null)) {
+    if (shouldOfferNextPlayback(state, nextCancelled, nextBlocked)) {
         NextEpisodeDialog(
             title = state.nextPlaybackItem!!.name,
             randomPlayback = state.randomPlayback,
@@ -303,7 +295,7 @@ fun PlayerScreen(
             },
         )
     }
-    if (activeSheet != null) {
+    if (!inPip && activeSheet != null) {
         PlayerOptionsSheet(
             sheet = activeSheet!!,
             state = state,
@@ -336,7 +328,7 @@ fun PlayerScreen(
             },
         )
     }
-    QualityErrorDialog(state.qualityError != null, viewModel::dismissQualityError)
+    QualityErrorDialog(!inPip && state.qualityError != null, viewModel::dismissQualityError)
 }
 
 private fun playNextVideo(
@@ -377,7 +369,10 @@ private fun NextEpisodeDialog(
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun PlayerSurface(viewModel: PlayerViewModel) {
+private fun PlayerSurface(
+    viewModel: PlayerViewModel,
+    inPip: Boolean,
+) {
     AndroidView(
         factory = { context ->
             (LayoutInflater.from(context).inflate(R.layout.view_player, null, false) as PlayerView).apply {
@@ -398,6 +393,7 @@ private fun PlayerSurface(viewModel: PlayerViewModel) {
             }
         },
         update = { playerView ->
+            playerView.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, if (inPip) 12f else 18f)
             if (playerView.player !== viewModel.mediaPlayer) {
                 playerView.player = viewModel.mediaPlayer
             }
@@ -443,8 +439,8 @@ private fun PlayerControls(
     onSkip: (Long) -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
     onTapBackground: () -> Unit,
-    onQueueNext: () -> Unit,
-    onQueueRetry: () -> Unit,
+    queueActions: PlayerQueueActions,
+    onPip: (() -> Unit)?,
 ) {
     val plan = state.plan ?: return
     val position = scrubPositionMs ?: state.positionMs
@@ -488,6 +484,7 @@ private fun PlayerControls(
             onBack = onBack,
             quality = state.quality,
             onQuality = { onOpenSheet(PlayerSheet.Quality) },
+            onPip = onPip,
         )
         Column(
             modifier =
@@ -499,7 +496,12 @@ private fun PlayerControls(
                     .padding(bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            VideoQueueControls(state, onQueueNext, onQueueRetry, onOpen = { onOpenSheet(PlayerSheet.Queue) })
+            VideoQueueControls(
+                state,
+                queueActions.next,
+                queueActions.retry,
+                onOpen = { onOpenSheet(PlayerSheet.Queue) },
+            )
             Slider(
                 enabled = !state.qualityChanging,
                 value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
@@ -595,6 +597,7 @@ private fun PlayerTopBar(
     onBack: () -> Unit,
     quality: PlaybackQuality,
     onQuality: () -> Unit,
+    onPip: (() -> Unit)?,
 ) {
     Row(
         modifier =
@@ -645,6 +648,11 @@ private fun PlayerTopBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        onPip?.let { action ->
+            IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.PictureInPictureAlt, stringResource(R.string.player_pip), tint = Color.White)
             }
         }
         if (mode != null) {
@@ -1005,6 +1013,5 @@ private fun PlayerErrorScaffold(
     }
 }
 
-private const val CONTROLS_TIMEOUT_MS = 4_000L
 private const val SEEK_STEP_MS = 10_000L
 private val SPEED_OPTIONS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

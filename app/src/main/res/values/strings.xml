@@ -11,6 +11,8 @@
 
     <!-- Actions communes -->
     <string name="action_retry">Réessayer</string>
+    <string name="player_pip">Passer en petite fenêtre</string>
+    <string name="player_pip_unavailable">La petite fenêtre est indisponible. Vérifiez l’autorisation Picture-in-Picture dans les réglages Android.</string>
     <string name="music_queue_loading_count">Chargement de la file… (%1$d)</string>
     <string name="music_network_timeout">Le flux ne répond plus. Vérifiez le réseau puis réessayez, ou passez au titre suivant.</string>
     <string name="music_queue_load_failed">Le chargement de la file a été interrompu. Les titres déjà ajoutés restent disponibles. Vérifiez la connexion puis réessayez.</string>
