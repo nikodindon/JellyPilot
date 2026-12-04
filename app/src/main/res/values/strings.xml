@@ -189,7 +189,15 @@
     <string name="search_all_servers">Tous les serveurs</string>
     <string name="search_server_expired">Cet accès est expiré ou refusé. Reconnectez ce compte dans Profil. Les autres résultats restent disponibles.</string>
     <string name="search_server_unavailable">Ce serveur ne répond pas. Les autres résultats restent disponibles.</string>
-    <string name="search_switch_title">Ouvrir sur un autre serveur ?</string>
+    <string name="search_switch_title">Changer de compte pour ouvrir ce média ?</string>
+    <string name="home_active_account">Compte actif</string>
+    <string name="home_all_accounts_title">Tous vos serveurs</string>
+    <string name="home_all_accounts_note">Les rangées restent séparées par compte. Ouvrir un média distant nécessite une confirmation avant de changer de compte.</string>
+    <string name="home_refresh_accounts">Actualiser les serveurs</string>
+    <string name="home_no_saved_accounts">Aucun accès disponible. Ajoutez un serveur et connectez-vous dans Profil.</string>
+    <string name="home_account_failed">Ce compte ne répond pas ou son accès est expiré. Les autres serveurs restent disponibles.</string>
+    <string name="home_account_partial">Certaines rangées n’ont pas pu être chargées. Les contenus reçus restent disponibles.</string>
+    <string name="home_account_empty">Aucun contenu à afficher pour ce compte.</string>
     <string name="search_switch_body">Ce média appartient à %1$s. L’app vérifiera cet accès, arrêtera la musique en cours et utilisera ce compte pour ouvrir la fiche et lire le média.</string>
     <string name="search_switch_confirm">Changer et ouvrir</string>
     <string name="search_switch_cancel">Annuler</string>

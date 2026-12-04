@@ -48,6 +48,7 @@ fun PosterCard(
     width: Int? = 132,
     imageContentDescription: String? = null,
     squareArtwork: Boolean = false,
+    imageModel: Any? = imageUrl,
 ) {
     Column(
         modifier =
@@ -65,7 +66,7 @@ fun PosterCard(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             AsyncImage(
-                model = imageUrl,
+                model = imageModel,
                 contentDescription =
                     imageContentDescription
                         ?: stringResource(if (squareArtwork) R.string.cd_album_art else R.string.cd_poster, title),
@@ -140,6 +141,7 @@ fun WideCard(
     subtitle: String? = null,
     progress: Float? = null,
     width: Int = 236,
+    imageModel: Any? = imageUrl,
 ) {
     Column(
         modifier =
@@ -158,7 +160,7 @@ fun WideCard(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             AsyncImage(
-                model = imageUrl,
+                model = imageModel,
                 contentDescription = stringResource(R.string.cd_backdrop, title),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

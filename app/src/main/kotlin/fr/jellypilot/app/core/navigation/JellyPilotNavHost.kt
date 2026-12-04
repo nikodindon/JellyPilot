@@ -146,6 +146,7 @@ fun JellyPilotNavHost(
 
             composable<HomeRoute> {
                 HomeScreen(
+                    onOpenScoped = { id, switched -> navController.openScopedDetail(id, switched) },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                     onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
                 )
@@ -162,11 +163,7 @@ fun JellyPilotNavHost(
             composable<SearchRoute> {
                 SearchScreen(
                     onOpenItem = { id, switched ->
-                        if (switched) {
-                            navController.navigate(HomeRoute) { popUpTo<HomeRoute> { inclusive = true } }
-                            navController.clearSavedTabs()
-                        }
-                        navController.navigate(DetailRoute(id))
+                        navController.openScopedDetail(id, switched)
                     },
                 )
             }
@@ -289,4 +286,15 @@ private fun NavHostController.clearSavedTabs() {
     clearBackStack<SearchRoute>()
     clearBackStack<PilotRoute>()
     clearBackStack<ProfileRoute>()
+}
+
+private fun NavHostController.openScopedDetail(
+    id: String,
+    switched: Boolean,
+) {
+    if (switched) {
+        navigate(HomeRoute) { popUpTo<HomeRoute> { inclusive = true } }
+        clearSavedTabs()
+    }
+    navigate(DetailRoute(id))
 }

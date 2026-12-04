@@ -30,7 +30,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class FederatedSearchRepository
+class FederatedCatalogRepository
     @Inject
     constructor(
         private val client: JellyfinClient,
@@ -120,6 +120,15 @@ class FederatedSearchRepository
                 .read(SavedServer(account.serverUrl, account.serverName, account.userName))
                 ?.takeIf { it.userId == account.userId }
         }
+
+        suspend fun home(account: SearchAccount): AppResult<fr.jellypilot.app.domain.model.FederatedHomeData> =
+            withContext(io) {
+                runCatchingApi {
+                    val owner = credentials(account) ?: return@runCatchingApi AppResult.Failure(AppError.Unauthorized)
+                    val api = client.api(owner.serverUrl, owner.token)
+                    fetchFederatedHome(api, owner)
+                }
+            }
 
         private fun account(session: Session) =
             SearchAccount(session.serverUrl, session.userId, session.serverName, session.userName)

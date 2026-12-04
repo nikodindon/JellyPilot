@@ -58,7 +58,7 @@ import fr.jellypilot.app.domain.model.MediaItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
+internal fun SingleHomeScreen(
     onOpenDetail: (String) -> Unit,
     onPlay: (String) -> Unit,
     modifier: Modifier = Modifier,

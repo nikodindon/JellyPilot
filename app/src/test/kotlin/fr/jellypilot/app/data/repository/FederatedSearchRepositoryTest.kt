@@ -51,7 +51,7 @@ class FederatedSearchRepositoryTest {
                         coEvery { api(remote.serverUrl, remote.token) } returns
                             sdk.createApi(baseUrl = remote.serverUrl, accessToken = remote.token)
                     }
-                val repository = FederatedSearchRepository(client, sessions, vault, mockk(), context, Dispatchers.IO)
+                val repository = FederatedCatalogRepository(client, sessions, vault, mockk(), context, Dispatchers.IO)
                 val result = repository.activate(SearchAccount(remote.serverUrl, userId, "Remote", "User"))
                 assertEquals(fr.jellypilot.app.core.common.AppError.Unauthorized, (result as AppResult.Failure).error)
                 coVerify(exactly = 0) { sessions.save(any()) }
@@ -91,7 +91,7 @@ class FederatedSearchRepositoryTest {
                             sdk.createApi(baseUrl = remote.serverUrl, accessToken = remote.token)
                     }
                 val repository =
-                    FederatedSearchRepository(
+                    FederatedCatalogRepository(
                         client,
                         sessions,
                         vault,

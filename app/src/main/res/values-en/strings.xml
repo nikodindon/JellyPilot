@@ -189,7 +189,15 @@
     <string name="search_all_servers">All servers</string>
     <string name="search_server_expired">This access has expired or was denied. Sign in again in Profile. Other results remain available.</string>
     <string name="search_server_unavailable">This server is not responding. Other results remain available.</string>
-    <string name="search_switch_title">Open on another server?</string>
+    <string name="search_switch_title">Switch account to open this media?</string>
+    <string name="home_active_account">Active account</string>
+    <string name="home_all_accounts_title">All your servers</string>
+    <string name="home_all_accounts_note">Rows remain grouped by account. Opening remote media requires confirmation before switching accounts.</string>
+    <string name="home_refresh_accounts">Refresh servers</string>
+    <string name="home_no_saved_accounts">No access available. Add a server and sign in from Profile.</string>
+    <string name="home_account_failed">This account is unavailable or its access has expired. Other servers remain available.</string>
+    <string name="home_account_partial">Some rows could not be loaded. Content already received remains available.</string>
+    <string name="home_account_empty">No content to display for this account.</string>
     <string name="search_switch_body">This media belongs to %1$s. The app will verify access, stop any playing music and use this account to open the details and play the media.</string>
     <string name="search_switch_confirm">Switch and open</string>
     <string name="search_switch_cancel">Cancel</string>

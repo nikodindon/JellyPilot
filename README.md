@@ -24,7 +24,7 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Domaine | Fonctionnalités implémentées |
 |---|---|
 | Connexion | Validation de l’URL, authentification classique et Quick Connect, restauration de session, configuration modifiable |
-| Plusieurs serveurs | Accès chiffrés et bascule sans ressaisie ; recherche sur tous les accès enregistrés ou un compte précis ; **un seul compte actif pour parcourir et lire** |
+| Plusieurs serveurs | Accès chiffrés et bascule sans ressaisie ; accueil et recherche sur les accès enregistrés ; **un seul compte actif pour les fiches et la lecture** |
 | Catalogue | Accueil, bibliothèques paginées, fiches, saisons et épisodes ; artistes d’album → albums → morceaux dans la bibliothèque musicale active |
 | Découverte | Recherche multi-serveurs avec origine des résultats, pagination indépendante, résultats partiels et retry par serveur ; filtres de type et historique effaçable par serveur/utilisateur |
 | Filtres | Tri par ajout, nom, année ou note ; favoris et non-vus ; feuille avec appliquer/réinitialiser |
@@ -46,7 +46,7 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 
 ## Limites et prochaines étapes
 
-- **Recherche multi-serveurs disponible**, mais pas encore d’accueil ni de bibliothèques fusionnés. Le périmètre initial est le compte actif ; « Tous les serveurs » interroge les comptes dont l’accès chiffré est disponible. Les simples adresses mémorisées sans jeton nécessitent une reconnexion dans Profil.
+- **Accueil et recherche multi-serveurs disponibles**, mais pas encore de bibliothèques fusionnées. Dans Accueil, « Tous les serveurs » présente Reprendre, À suivre et Derniers ajouts séparément par compte, avec chargement, erreur et nouvelle tentative indépendants. Le périmètre initial est le compte actif ; seuls les comptes dont l’accès chiffré est disponible sont interrogés. Les simples adresses mémorisées sans jeton nécessitent une reconnexion dans Profil.
 - Chaque résultat conserve son serveur et son compte d’origine, même si deux serveurs utilisent le même identifiant de média. Ouvrir un résultat distant demande confirmation, vérifie l’accès puis change le compte actif et arrête la musique précédente. Un accès refusé ou indisponible ne bloque pas les autres résultats.
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal passe aux saisons suivantes et ignore les saisons vides. Une saison dont le chargement échoue n’est pas sautée silencieusement : une action Réessayer est proposée. Les spéciaux (saison 0) ne basculent pas automatiquement vers les saisons normales.

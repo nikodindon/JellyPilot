@@ -66,6 +66,9 @@ object ImageUrls {
     ): Boolean {
         val target = runCatching { url.toHttpUrl() }.getOrNull() ?: return false
         val base: HttpUrl = runCatching { serverUrl.toHttpUrl() }.getOrNull() ?: return false
-        return target.host == base.host && target.port == base.port
+        val prefix = base.encodedPath.trimEnd('/')
+        val underBase = target.encodedPath == prefix || target.encodedPath.startsWith("$prefix/")
+        val sameOrigin = target.scheme == base.scheme && target.host == base.host && target.port == base.port
+        return sameOrigin && underBase
     }
 }

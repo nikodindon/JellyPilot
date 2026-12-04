@@ -48,6 +48,18 @@ offer a translated, actionable message.
 
 Home loads Resume, Next Up and Latest concurrently with `async`; each row is optional, so a single failing endpoint
 does not blank the whole page. Library items use Paging 3 (`LibraryPagingSource`) and survive configuration changes.
+
+The optional all-account home uses `FederatedCatalogRepository` (also shared by search), never changes the active
+session while fetching, and groups rows by server/user identity. At most two accounts load concurrently, with a
+20-second account timeout, partial-row status, independent retries, and retained rows after refresh failures.
+Remote opening requires confirmation and verified activation before account-scoped detail navigation.
+Coil artwork requests carry public account markers, stripped by `JellyfinAuthInterceptor` before transmission;
+the interceptor resolves credentials on the network thread. Scoped cache keys include server/user identity.
+Image authentication requires matching scheme, host, port and base path; image redirects are disabled.
+Version 0.2.8 validation: 125 JVM tests and 28 instrumented tests on Android 15, plus ktlint, detekt and lint.
+Real home rows/artwork from two saved accounts and confirmed remote detail opening were checked on the phone;
+no playback or watched-state mutation was requested by this check. Merged library browsing remains future work.
+
 Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
 `/UserLibrary/Items/{id}` and similar items.
 

@@ -1,7 +1,6 @@
 package fr.jellypilot.app.core.network
 
 import android.content.Context
-import android.os.Build
 import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
@@ -15,9 +14,7 @@ import fr.jellypilot.app.core.common.DefaultDispatcher
 import fr.jellypilot.app.core.common.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.Response
 import okhttp3.logging.HttpLoggingInterceptor
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -60,11 +57,7 @@ object NetworkModule {
         @JellyfinOkHttp okHttpClient: OkHttpClient,
         authInterceptor: JellyfinAuthInterceptor,
     ): ImageLoader {
-        val client =
-            okHttpClient
-                .newBuilder()
-                .addInterceptor(authInterceptor)
-                .build()
+        val client = scopedImageClient(okHttpClient, authInterceptor)
         return ImageLoader
             .Builder(context)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
@@ -81,20 +74,13 @@ object NetworkModule {
     fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
 }
 
-/** Adds the MediaBrowser Authorization header to image requests targeting the active server. */
-@Singleton
-class JellyfinAuthInterceptor
-    @javax.inject.Inject
-    constructor(
-        private val sessionManager: fr.jellypilot.app.core.security.SessionManager,
-    ) : Interceptor {
-        override fun intercept(chain: Interceptor.Chain): Response {
-            val session = sessionManager.current()
-            val request = chain.request()
-            if (session == null || !ImageUrls.belongsToServer(request.url.toString(), session.serverUrl)) {
-                return chain.proceed(request)
-            }
-            val header = ImageUrls.authHeader(session.token, session.deviceId, Build.MODEL ?: "Android device")
-            return chain.proceed(request.newBuilder().header("Authorization", header).build())
-        }
-    }
+internal fun scopedImageClient(
+    base: OkHttpClient,
+    auth: JellyfinAuthInterceptor,
+): OkHttpClient =
+    base
+        .newBuilder()
+        .addInterceptor(auth)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()

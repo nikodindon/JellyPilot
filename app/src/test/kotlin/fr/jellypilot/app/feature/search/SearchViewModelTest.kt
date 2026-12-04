@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import fr.jellypilot.app.MainDispatcherExtension
 import fr.jellypilot.app.core.common.AppError
 import fr.jellypilot.app.core.common.AppResult
-import fr.jellypilot.app.data.repository.FederatedSearchRepository
+import fr.jellypilot.app.data.repository.FederatedCatalogRepository
 import fr.jellypilot.app.data.repository.LibraryPage
 import fr.jellypilot.app.domain.model.MediaItem
 import fr.jellypilot.app.domain.model.MediaKind
@@ -29,7 +29,7 @@ class SearchViewModelTest {
     private val account = SearchAccount("https://one.example", "user", "One", "Alice")
     private val other = SearchAccount("https://two.example", "user", "Two", "Bob")
     private val repository =
-        mockk<FederatedSearchRepository> {
+        mockk<FederatedCatalogRepository> {
             coEvery { accounts() } returns listOf(account)
             every { isActive(any()) } answers { firstArg<SearchAccount>() == account }
         }

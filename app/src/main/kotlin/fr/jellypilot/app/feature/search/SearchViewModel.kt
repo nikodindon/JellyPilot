@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.jellypilot.app.core.common.AppError
 import fr.jellypilot.app.core.common.AppResult
-import fr.jellypilot.app.data.repository.FederatedSearchRepository
+import fr.jellypilot.app.data.repository.FederatedCatalogRepository
 import fr.jellypilot.app.data.repository.LibraryPage
 import fr.jellypilot.app.domain.model.MediaKind
 import fr.jellypilot.app.domain.model.SearchAccount
@@ -53,7 +53,7 @@ data class SearchUiState(
 class SearchViewModel
     @Inject
     constructor(
-        private val repository: FederatedSearchRepository,
+        private val repository: FederatedCatalogRepository,
         private val savedState: SavedStateHandle,
         private val settings: fr.jellypilot.app.core.datastore.SettingsDataStore,
     ) : ViewModel() {
