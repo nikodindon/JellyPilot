@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,11 +38,16 @@ class DownloadRepository
         private val sessions: SessionManager,
         private val vault: SavedSessionStore,
     ) {
-        val entries = store.entries
+        val entries =
+            store.entries
+                .map { values ->
+                    values.map { it.withLocalArtwork(directory) }
+                }.flowOn(Dispatchers.IO)
         private val directory get() = File(context.noBackupFilesDir, "downloads").apply { mkdirs() }
         private val locks = ConcurrentHashMap<String, Mutex>()
         private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val transfer = DownloadTransfer()
+        private val artwork = DownloadArtwork()
         private val enqueueMutex = Mutex()
         private val slots = DownloadSlots()
         private val scheduler = DownloadScheduler(context)
@@ -89,7 +96,7 @@ class DownloadRepository
                             template,
                             items,
                             entries.first(),
-                        ) { validDownloadFile(it, file(it.id, false)) }
+                        ) { validDownloadFile(it, mediaFile(directory, it.id, false)) }
                     // Finish the local enqueue transaction even if its detail screen closes midway.
                     withContext(NonCancellable) {
                         store.putAll(plan.entries)
@@ -117,6 +124,17 @@ class DownloadRepository
             scheduler.cancel(id)
         }
 
+        suspend fun retryArtwork(id: String) {
+            val entry = owned(id)?.takeIf { it.status == DownloadStatus.Ready } ?: return
+            store.update(id) { it.copy(artworkStatus = ArtworkStatus.Queued) }
+            try {
+                scheduler.enqueue(entry)
+            } catch (failure: IllegalStateException) {
+                store.update(id) { it.copy(artworkStatus = ArtworkStatus.Failed) }
+                throw failure
+            }
+        }
+
         suspend fun cancelPending(ids: List<String>) =
             withContext(Dispatchers.IO + NonCancellable) {
                 val owner = sessions.require()
@@ -134,7 +152,10 @@ class DownloadRepository
                 scheduler.cancel(id)
                 mutex(id).withLock {
                     try {
-                        listOf(file(id, true), file(id, false)).forEach {
+                        (
+                            listOf(mediaFile(directory, id, true), mediaFile(directory, id, false)) +
+                                artworkFiles(directory, id)
+                        ).forEach {
                             if (it.exists() &&
                                 !it.delete()
                             ) {
@@ -152,7 +173,7 @@ class DownloadRepository
         suspend fun local(id: String): Pair<OfflineDownload, Uri>? =
             withContext(Dispatchers.IO) {
                 val entry = owned(id) ?: return@withContext null
-                val media = file(id, false)
+                val media = mediaFile(directory, id, false)
                 if (entry.status != DownloadStatus.Ready || !validDownloadFile(entry, media)) {
                     if (entry.status ==
                         DownloadStatus.Ready
@@ -161,7 +182,7 @@ class DownloadRepository
                     }
                     return@withContext null
                 }
-                entry to Uri.fromFile(media)
+                entry.withLocalArtwork(directory) to Uri.fromFile(media)
             }
 
         fun rememberPosition(
@@ -228,12 +249,19 @@ class DownloadRepository
             mutex(id).withLock {
                 val entry = store.find(id) ?: return@withLock true
                 if (entry.status == DownloadStatus.Cancelled ||
-                    entry.status == DownloadStatus.Deleting ||
-                    entry.status == DownloadStatus.Ready
+                    entry.status == DownloadStatus.Deleting
                 ) {
                     return@withLock true
                 }
                 val owner = credentials(entry)
+                if (entry.status == DownloadStatus.Ready) {
+                    if (owner != null) {
+                        artwork.cache(directory, entry, owner, store) { credentials(entry) != null }
+                    } else {
+                        store.update(id) { it.copy(artworkStatus = ArtworkStatus.Failed) }
+                    }
+                    return@withLock true
+                }
                 if (owner == null) {
                     fail(id, DownloadFailure.Access)
                     return@withLock true
@@ -256,8 +284,8 @@ class DownloadRepository
                     transfer.run(
                         url,
                         headers,
-                        file(id, true),
-                        file(id, false),
+                        mediaFile(directory, id, true),
+                        mediaFile(directory, id, false),
                         entry.etag,
                         available = { directory.usableSpace },
                         progress = { progress ->
@@ -282,6 +310,9 @@ class DownloadRepository
                         } else {
                             it
                         }
+                    }
+                    if (store.find(id)?.status == DownloadStatus.Ready) {
+                        artwork.cache(directory, entry, owner, store) { credentials(entry) != null }
                     }
                     true
                 } catch (cancelled: CancellationException) {
@@ -348,12 +379,13 @@ class DownloadRepository
             }
 
         private fun mutex(id: String): Mutex = locks.getOrPut(id) { Mutex() }
-
-        private fun file(
-            id: String,
-            partial: Boolean,
-        ): File {
-            require(UUID.fromString(id).toString() == id)
-            return File(directory, id + if (partial) ".part" else ".media")
-        }
     }
+
+private fun mediaFile(
+    directory: File,
+    id: String,
+    partial: Boolean,
+): File {
+    require(UUID.fromString(id).toString() == id)
+    return File(directory, id + if (partial) ".part" else ".media")
+}

@@ -191,6 +191,9 @@
     <string name="search_server_unavailable">Ce serveur ne répond pas. Les autres résultats restent disponibles.</string>
     <string name="search_switch_title">Changer de compte pour ouvrir ce média ?</string>
     <string name="home_active_account">Compte actif</string>
+    <string name="download_artwork_ready">Pochette disponible hors ligne</string>
+    <string name="download_artwork_pending">Pochette en attente ou en cours de téléchargement…</string>
+    <string name="download_artwork_retry">Conserver la pochette hors ligne</string>
     <string name="playlist_title">Playlists musicales</string>
     <string name="playlist_delete">Supprimer la playlist</string>
     <string name="playlist_delete_body">Supprimer définitivement « %1$s » sur Jellyfin ? Cette action supprime la playlist, pas les fichiers musicaux. Une file de lecture déjà lancée reste inchangée.</string>

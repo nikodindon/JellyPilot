@@ -53,7 +53,16 @@ internal class MusicQueuePersistence(
                 } else {
                     val local = downloads?.local(track.offlineDownloadId) ?: return
                     if (!local.first.belongsTo(owner.serverUrl, owner.userId) || local.first.item.id != track.id) return
-                    media.buildUpon().setUri(local.second).build()
+                    media
+                        .buildUpon()
+                        .setUri(local.second)
+                        .setMediaMetadata(
+                            media.mediaMetadata
+                                .buildUpon()
+                                .setArtworkUri(
+                                    local.first.localArtworkUri?.let(Uri::parse),
+                                ).build(),
+                        ).build()
                 }
             }
         player.setMediaItems(restored, saved.index, saved.positionMs)

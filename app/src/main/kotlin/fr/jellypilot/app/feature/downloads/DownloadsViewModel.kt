@@ -37,6 +37,8 @@ class DownloadsViewModel
 
         fun retry(id: String) = operate { repository.retry(id) }
 
+        fun retryArtwork(id: String) = operate { repository.retryArtwork(id) }
+
         fun cancel(id: String) = operate { repository.cancel(id) }
 
         fun cancelPending(ids: List<String>) = operate { repository.cancelPending(ids) }

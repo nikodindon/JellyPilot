@@ -97,6 +97,33 @@ two tracks, reordered and removed entries, played one track then paused, and del
 an existing track was ignored by the tested Jellyfin server. Album expansion is covered by request construction/tests,
 not a real album addition. The existing offline test file remained present at 4,071,639 bytes.
 
+### Offline artwork (0.2.11)
+
+`DownloadArtwork` stores optional `.artwork` sidecars in the same private no-backup directory as media. It reuses the
+bounded, cancellable `DownloadTransfer` engine with a maximum of 2 MiB per sidecar, the existing 64 MiB free-space
+reserve and an eight-second call timeout. Image authentication requires the exact source account and matching URL
+scheme/host/port/base path; redirects are disabled. Sources come from saved artwork URLs, or the album/item Primary
+image endpoint for older metadata without image URLs. Requests ask for a reduced JPEG; validation accepts JPEG, PNG
+and WebP with dimensions no larger than 2048×2048. A staged file is validated before its atomic final rename.
+
+Media becomes Ready before optional artwork fetching so an image failure or cancellation cannot invalidate or force
+redownloading the original. A Ready worker only fetches artwork. Explicit artwork retries use the original WorkManager
+network constraints and existing two-slot limit, without placing credentials in task input. Existing downloads are not
+automatically backfilled. The additive artwork-status field has a default for old indexes; local file URIs are transient,
+resolved on IO and not serialized. The download UI filters by owner; playback resolves local media/artwork only after
+owner checks. Missing/corrupt artwork yields no URI and offers a retry, never
+remote image fallback during offline display/playback. Deleting a download removes its artwork and staging files under
+the same download mutex. Offline music metadata and queue restoration resolve artwork from the owned local download.
+
+Validation: 155 JVM tests, 35 Android 15 instrumented tests, ktlint, detekt and Android lint. HTTP tests cover size limits
+including chunked bodies, redirects, authorization, fallback URLs, staging cleanup and optional failure. Device tests
+cover actual image decoding, invalid/corrupt image handling, local queue restoration, owner isolation and sidecar deletion.
+A real roughly 4 MiB test copy of a track received a 46,943-byte image through the artwork-only retry; playback and
+paused restoration after process death displayed it correctly. Only that new test copy and its sidecar were removed.
+The older 4,071,639-byte file remains unchanged: its user ID differs from the active account despite the same display
+name, so it was neither exposed nor reassigned. No device network, VPN or lock settings were changed. External offline
+subtitles and reduced-quality media downloads remain future work.
+
 Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
 `/UserLibrary/Items/{id}` and similar items.
 

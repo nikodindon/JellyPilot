@@ -377,6 +377,7 @@ class MusicViewModel
                             .setTitle(item.name)
                             .setArtist(item.artist)
                             .setAlbumTitle(item.albumName)
+                            .setArtworkUri(local.first.localArtworkUri?.let(Uri::parse))
                             .setExtras(
                                 android.os.Bundle().apply {
                                     putString("offlineDownloadId", id)

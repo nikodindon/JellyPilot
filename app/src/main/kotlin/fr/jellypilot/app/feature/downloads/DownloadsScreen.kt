@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,12 +27,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import fr.jellypilot.app.R
 
 @Composable
@@ -78,6 +81,7 @@ fun DownloadsScreen(
                 onRetry = { viewModel.retry(entry.id) },
                 onCancel = { viewModel.cancel(entry.id) },
                 onDelete = { removing = entry },
+                onRetryArtwork = { viewModel.retryArtwork(entry.id) },
             )
         }
     }
@@ -127,8 +131,17 @@ internal fun DownloadRow(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit,
+    onRetryArtwork: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (entry.localArtworkUri != null) {
+            AsyncImage(
+                model = entry.localArtworkUri,
+                contentDescription = stringResource(R.string.cd_poster, entry.item.name),
+                modifier = Modifier.size(80.dp),
+                contentScale = ContentScale.Crop,
+            )
+        }
         Text(entry.item.name, style = MaterialTheme.typography.titleMedium)
         val subtitle = listOfNotNull(entry.item.artist, entry.item.albumName, entry.item.seriesName).joinToString(" · ")
         if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall)
@@ -150,6 +163,7 @@ internal fun DownloadRow(
         if (entry.status ==
             DownloadStatus.Ready
         ) {
+            DownloadArtworkAction(entry, busy, onRetryArtwork)
             TextButton(onClick = onPlay, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.download_play))
             }
@@ -162,6 +176,23 @@ internal fun DownloadRow(
         }
         TextButton(onClick = onDelete, enabled = !busy && entry.status != DownloadStatus.Deleting) {
             Text(stringResource(R.string.download_delete))
+        }
+    }
+}
+
+@Composable
+private fun DownloadArtworkAction(
+    entry: OfflineDownload,
+    busy: Boolean,
+    onRetry: () -> Unit,
+) {
+    if (entry.localArtworkUri != null) {
+        Text(stringResource(R.string.download_artwork_ready), style = MaterialTheme.typography.bodySmall)
+    } else if (entry.artworkStatus == ArtworkStatus.Queued || entry.artworkStatus == ArtworkStatus.Loading) {
+        Text(stringResource(R.string.download_artwork_pending), style = MaterialTheme.typography.bodySmall)
+    } else {
+        TextButton(onRetry, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.download_artwork_retry))
         }
     }
 }

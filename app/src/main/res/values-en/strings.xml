@@ -191,6 +191,9 @@
     <string name="search_server_unavailable">This server is not responding. Other results remain available.</string>
     <string name="search_switch_title">Switch account to open this media?</string>
     <string name="home_active_account">Active account</string>
+    <string name="download_artwork_ready">Artwork available offline</string>
+    <string name="download_artwork_pending">Artwork queued or downloading…</string>
+    <string name="download_artwork_retry">Save artwork offline</string>
     <string name="playlist_title">Music playlists</string>
     <string name="playlist_delete">Delete playlist</string>
     <string name="playlist_delete_body">Permanently delete “%1$s” on Jellyfin? This deletes the playlist, not the music files. A queue already playing remains unchanged.</string>

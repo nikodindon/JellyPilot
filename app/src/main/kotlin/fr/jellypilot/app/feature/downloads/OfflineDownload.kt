@@ -11,6 +11,9 @@ enum class DownloadStatus { Queued, Running, Ready, Failed, Cancelled, Deleting 
 enum class DownloadFailure { Network, Access, Missing, Storage, Server, Unsupported }
 
 @Serializable
+enum class ArtworkStatus { Missing, Queued, Loading, Ready, Failed }
+
+@Serializable
 data class OfflineDownload(
     val id: String,
     val serverUrl: String,
@@ -25,6 +28,8 @@ data class OfflineDownload(
     val etag: String? = null,
     val failure: DownloadFailure? = null,
     val positionMs: Long = 0L,
+    val artworkStatus: ArtworkStatus = ArtworkStatus.Missing,
+    @kotlinx.serialization.Transient val localArtworkUri: String? = null,
 ) {
     fun belongsTo(
         url: String,
