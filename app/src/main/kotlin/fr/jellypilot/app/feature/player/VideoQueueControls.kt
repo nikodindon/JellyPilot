@@ -38,7 +38,10 @@ internal fun VideoQueueControls(
     onRetry: () -> Unit,
     onOpen: () -> Unit,
 ) {
-    if (!state.randomPlayback) return
+    if (!state.randomPlayback) {
+        NextEpisodeStatus(state, onRetry)
+        return
+    }
     Column {
         val label =
             when {
@@ -85,6 +88,28 @@ internal fun VideoQueueControls(
             ) {
                 Icon(Icons.Rounded.QueueMusic, stringResource(R.string.queue_show), tint = Color.White)
             }
+        }
+    }
+}
+
+@Composable
+internal fun NextEpisodeStatus(
+    state: PlayerUiState,
+    onRetry: () -> Unit,
+) {
+    if (state.plan?.episodeNumber == null || state.plan.offlineDownloadId != null) return
+    if (!state.isEnded && !state.nextEpisodeError) return
+    Column {
+        when {
+            state.nextEpisodeError -> {
+                Text(stringResource(R.string.player_next_lookup_failed), color = Color.White)
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_retry)) }
+            }
+            state.nextEpisodeLoading -> Text(stringResource(R.string.player_next_lookup_loading), color = Color.White)
+            state.nextEpisode == null -> Text(stringResource(R.string.player_series_finished), color = Color.White)
         }
     }
 }

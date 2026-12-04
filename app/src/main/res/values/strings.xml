@@ -11,6 +11,15 @@
 
     <!-- Actions communes -->
     <string name="action_retry">Réessayer</string>
+    <string name="player_next_lookup_failed">Impossible de trouver l’épisode suivant. Vérifiez la connexion puis réessayez.</string>
+    <string name="player_next_lookup_loading">Recherche de l’épisode suivant…</string>
+    <string name="player_series_finished">Fin des épisodes disponibles.</string>
+    <string name="music_artists">Artistes</string>
+    <string name="music_artists_note">Artistes d’album de cette bibliothèque. Ouvrez un artiste pour parcourir ses albums.</string>
+    <string name="music_artist_search">Rechercher un artiste</string>
+    <string name="music_album_search">Rechercher un album</string>
+    <string name="music_browse_failed">Catalogue musical indisponible. Vérifiez la connexion ou reconnectez ce compte.</string>
+    <string name="cd_music_browse">Illustration de %1$s</string>
     <string name="downloads_title">Téléchargements</string>
     <string name="download_album">Télécharger l’album</string>
     <string name="download_season">Télécharger la saison</string>

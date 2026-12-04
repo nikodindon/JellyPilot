@@ -153,6 +153,7 @@ fun JellyPilotNavHost(
 
             composable<LibraryRoute> {
                 LibraryScreen(
+                    onOpenArtists = { navController.navigate(ArtistsRoute(it)) },
                     onPlayRandom = { item -> navController.navigateRandomItem(item) },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                 )
@@ -218,6 +219,22 @@ fun JellyPilotNavHost(
             composable<MusicRoute> {
                 fr.jellypilot.app.feature.music
                     .MusicScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable<ArtistsRoute> { entry ->
+                val route = entry.toRoute<ArtistsRoute>()
+                fr.jellypilot.app.feature.music.MusicBrowseScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { artist ->
+                        navController.navigate(ArtistAlbumsRoute(route.libraryId, artist.id, artist.name))
+                    },
+                )
+            }
+            composable<ArtistAlbumsRoute> {
+                fr.jellypilot.app.feature.music.MusicBrowseScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { album -> navController.navigate(DetailRoute(album.id)) },
+                )
             }
 
             composable<PlayerRoute> { entry ->

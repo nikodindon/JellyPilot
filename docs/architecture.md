@@ -172,6 +172,16 @@ and full automatic episode-chain device verification remain follow-up work.
   `./gradlew ktlintCheck detekt`.
 # Qualité, accès et recherche multi-serveurs
 
+## Ordre normal des épisodes et artistes musicaux
+
+`NextEpisodeResolver` utilise les métadonnées `seriesId`/`parentId` de l’épisode, les enfants paginés de la saison puis ceux de la série. L’ordre ne dépend pas de Next Up ou du statut vu : aucun épisode vu n’est sauté implicitement. À la fin d’une saison normale, les saisons de numéro supérieur sont parcourues dans l’ordre ; les saisons vides sont ignorées, mais une erreur arrête la résolution et permet de réessayer. Une saison spéciale 0 ne bascule pas dans les saisons normales. Un épisode absent de ses propres frères ne provoque pas de saut arbitraire. Chaque lecture de liste revérifie le propriétaire de session, sans mutation de progression ni de statut vu.
+
+Les erreurs de préchargement sont visibles dans les contrôles du lecteur normal. Le compte à rebours existant reste annulable et bloqué en arrière-plan/PiP. Son titre inclut la saison et le numéro d’épisode. Le hors-ligne et les files aléatoires conservent leurs périmètres et ne déclenchent pas cette résolution.
+
+`MusicBrowseRepository` utilise `/Artists/AlbumArtists` avec parent et utilisateur pour les artistes d’album. Leurs albums sont interrogés avec `AlbumArtistIds`, `MusicAlbum` et le même parent. Les routes portent uniquement bibliothèque/artiste/nom ; la lecture reste attachée au compte actif. `MusicBrowseViewModel` annule les anciennes recherches, contrôle une génération et conserve un offset brut indépendant du dédoublonnage des résultats. Les cartes déjà reçues restent présentes lors d’une erreur de pagination.
+
+Validation : tests de frontière entre saisons, fin de série, spéciaux, saison vide, échec réseau et changement de compte ; requêtes SDK vérifiées sur serveur HTTP simulé pour les paramètres de bibliothèque/artiste ; parcours et erreurs testés en Compose sur téléphone. Le serveur réel configuré étant indisponible pendant ce jalon, le parcours artistes/albums et l’enchaînement réel entre saisons restent à vérifier à son retour, sans modifier la configuration réseau du téléphone.
+
 ## Téléchargements originaux et lecture locale
 
 ### Ajout par album/saison

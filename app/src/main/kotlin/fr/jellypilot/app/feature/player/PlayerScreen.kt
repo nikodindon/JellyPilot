@@ -264,7 +264,7 @@ fun PlayerScreen(
                             queueActions =
                                 PlayerQueueActions(
                                     { playNextVideo(viewModel, onPlayNext) },
-                                    viewModel::loadVideoQueue,
+                                    viewModel::retryNavigation,
                                 ),
                             onPip = pip.enter,
                         )
@@ -284,7 +284,7 @@ fun PlayerScreen(
                 state = state,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp),
                 onNext = { playNextVideo(viewModel, onPlayNext) },
-                onRetry = viewModel::loadVideoQueue,
+                onRetry = viewModel::retryNavigation,
                 onOpen = { activeSheet = PlayerSheet.Queue },
             )
         }
@@ -292,7 +292,12 @@ fun PlayerScreen(
 
     if (shouldOfferNextPlayback(state, nextCancelled, nextBlocked)) {
         NextEpisodeDialog(
-            title = state.nextPlaybackItem!!.name,
+            title =
+                listOfNotNull(
+                    fr.jellypilot.app.core.util
+                        .episodeLabel(state.nextPlaybackItem!!),
+                    state.nextPlaybackItem!!.name,
+                ).joinToString(" · "),
             randomPlayback = state.randomPlayback,
             onCancel = { nextCancelled = true },
             onPlay = {

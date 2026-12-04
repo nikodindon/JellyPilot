@@ -16,6 +16,26 @@ import org.jellyfin.sdk.model.api.CollectionType as SdkCollectionType
 
 class MediaMappersTest {
     @Test
+    fun `episode series identity is retained for cross season navigation`() {
+        val series = UUID.randomUUID()
+        val season = UUID.randomUUID()
+        val dto =
+            BaseItemDto(
+                id = UUID.randomUUID(),
+                name = "Episode",
+                type = BaseItemKind.EPISODE,
+                seriesId = series,
+                parentId = season,
+                indexNumber = 6,
+                parentIndexNumber = 1,
+            )
+        val item = dto.toMediaItem("https://example.com")
+        assertEquals(series.toString(), item.seriesId)
+        assertEquals(season.toString(), item.parentId)
+        assertEquals(6, item.indexNumber)
+    }
+
+    @Test
     fun `maps music albums and tracks with artist and album identity`() {
         val albumId = UUID.randomUUID()
         val album = BaseItemDto(id = albumId, name = "Album", type = BaseItemKind.MUSIC_ALBUM)

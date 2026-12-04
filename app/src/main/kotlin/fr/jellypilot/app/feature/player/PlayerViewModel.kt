@@ -83,6 +83,8 @@ data class PlayerUiState(
     val playbackSpeed: Float = 1f,
     val playerError: PlayerErrorKind? = null,
     val nextEpisode: fr.jellypilot.app.domain.model.MediaItem? = null,
+    val nextEpisodeLoading: Boolean = false,
+    val nextEpisodeError: Boolean = false,
     val randomPlayback: Boolean = false,
     val queueId: String? = null,
     val queueLoading: Boolean = false,
@@ -116,6 +118,7 @@ class PlayerViewModel
         private val sessionManager: SessionManager,
         private val settings: fr.jellypilot.app.core.datastore.SettingsDataStore,
         private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository,
+        private val episodeResolver: fr.jellypilot.app.core.playback.NextEpisodeResolver,
     ) : ViewModel() {
         private val itemId: String = requireNotNull(savedStateHandle.get<String>("itemId"))
         val isOffline: Boolean = savedStateHandle.get<String>("offlineDownloadId") != null
@@ -380,7 +383,12 @@ class PlayerViewModel
                             )
                         }
                         prepare(plan, plan.startMode, plan.startPositionMs)
-                        if (randomParentId == null && plan.offlineDownloadId == null) loadNextEpisode()
+                        if (randomParentId == null &&
+                            plan.offlineDownloadId == null &&
+                            plan.episodeNumber != null
+                        ) {
+                            loadNextEpisode()
+                        }
                     }
                     is AppResult.Failure ->
                         setState {
@@ -441,6 +449,10 @@ class PlayerViewModel
 
         fun loadVideoQueue() = videoQueue.load()
 
+        fun retryNavigation() {
+            if (_state.value.randomPlayback) loadVideoQueue() else loadNextEpisode()
+        }
+
         fun removeQueuedVideo(id: String) = videoQueue.remove(id)
 
         fun moveQueuedVideo(
@@ -448,21 +460,13 @@ class PlayerViewModel
             delta: Int,
         ) = videoQueue.move(id, delta)
 
-        private fun loadNextEpisode() {
+        fun loadNextEpisode() {
+            if (_state.value.nextEpisodeLoading || released.get()) return
+            setState { it.copy(nextEpisodeLoading = true, nextEpisodeError = false) }
             viewModelScope.launch {
-                val detail = items.detail(itemId)
-                if (detail !is AppResult.Success ||
-                    detail.data.kind != fr.jellypilot.app.domain.model.MediaKind.Episode
-                ) {
-                    return@launch
-                }
-                val parent = detail.data.parentId ?: return@launch
-                val children = items.children(parent)
-                if (children is AppResult.Success) {
-                    val episodes = children.data.filter { it.kind == fr.jellypilot.app.domain.model.MediaKind.Episode }
-                    val index = episodes.indexOfFirst { it.id == itemId }
-                    val next = if (index >= 0) episodes.getOrNull(index + 1) else null
-                    setState { it.copy(nextEpisode = next) }
+                when (val next = episodeResolver.next(itemId)) {
+                    is AppResult.Success -> setState { it.copy(nextEpisode = next.data, nextEpisodeLoading = false) }
+                    is AppResult.Failure -> setState { it.copy(nextEpisodeLoading = false, nextEpisodeError = true) }
                 }
             }
         }

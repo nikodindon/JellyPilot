@@ -25,20 +25,22 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 |---|---|
 | Connexion | Validation de l’URL, authentification classique et Quick Connect, restauration de session, configuration modifiable |
 | Plusieurs serveurs | Accès chiffrés et bascule sans ressaisie ; recherche sur tous les accès enregistrés ou un compte précis ; **un seul compte actif pour parcourir et lire** |
-| Catalogue | Accueil, bibliothèques paginées, fiches, saisons et épisodes, albums et morceaux |
+| Catalogue | Accueil, bibliothèques paginées, fiches, saisons et épisodes ; artistes d’album → albums → morceaux dans la bibliothèque musicale active |
 | Découverte | Recherche multi-serveurs avec origine des résultats, pagination indépendante, résultats partiels et retry par serveur ; filtres de type et historique effaçable par serveur/utilisateur |
 | Filtres | Tri par ajout, nom, année ou note ; favoris et non-vus ; feuille avec appliquer/réinitialiser |
 | Vidéo | Media3, lecture directe et repli HLS, reprise et progression Jellyfin, marquage vu, pistes audio, sous-titres texte externes, vitesse ; pause lorsque le lecteur n’est plus visible, hors PiP visible |
 | Petite fenêtre vidéo | Bouton Picture-in-Picture sur les appareils compatibles Android 8+ ; passage via Accueil pendant la lecture, retour au plein écran sans redémarrage, commande lecture/pause Android |
 | Téléchargements | Originaux de films, épisodes et morceaux ; ajout d’un album ou d’une saison en lot avec confirmation ; deux transferts simultanés maximum, annulation groupée, lecture locale et suppression |
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
-| Files vidéo | Épisode suivant dans la saison ; lecture aléatoire continue sans répétition, file persistée, consultation et modification des titres à venir |
+| Files vidéo | Épisode suivant dans la saison puis dans les saisons suivantes ; lecture aléatoire continue sans répétition, file persistée et modification des titres à venir |
 | Musique | Lecture MP3 directe, file modifiable, aléatoire/répétition, mini-lecteur, arrière-plan et commandes système ; restauration locale de la file, de la position et de l’ordre aléatoire après arrêt du processus |
 | Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
 
 La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Le premier morceau démarre sans attendre le catalogue complet ; les suivants sont ajoutés par pages sans interrompre la lecture. Pendant ce chargement, Suivant utilise les titres déjà ajoutés. Lancée depuis un album, la lecture reste limitée à cet album.
 
 La file musicale est sauvegardée localement pour le serveur et le compte actifs. Elle revient **en pause** au redémarrage, sans lecture automatique. La position est enregistrée environ toutes les cinq secondes et lors des principales commandes. Si le processus est arrêté pendant le chargement du catalogue, seuls les titres déjà chargés sont restaurés. Un compteur indique le chargement en cours ; une interruption du catalogue laisse les titres disponibles et propose de réessayer.
+
+Dans **Bibliothèque → Musiques → Artistes**, parcourir ou rechercher les artistes d’album, puis leurs albums. Les deux listes sont paginées et limitées à la bibliothèque du compte actif. Une fiche d’album conserve les commandes habituelles de lecture, d’aléatoire et de téléchargement. Ce parcours n’agrège pas encore les artistes de plusieurs serveurs.
 
 Les profils vidéo limités demandent un **transcodage côté serveur**, audio compris. Leur disponibilité dépend des droits Jellyfin et des capacités du serveur. « Original/automatique » laisse Jellyfin négocier le flux ; ce n’est pas une mesure automatique du débit réseau.
 
@@ -47,9 +49,9 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 - **Recherche multi-serveurs disponible**, mais pas encore d’accueil ni de bibliothèques fusionnés. Le périmètre initial est le compte actif ; « Tous les serveurs » interroge les comptes dont l’accès chiffré est disponible. Les simples adresses mémorisées sans jeton nécessitent une reconnexion dans Profil.
 - Chaque résultat conserve son serveur et son compte d’origine, même si deux serveurs utilisent le même identifiant de média. Ouvrir un résultat distant demande confirmation, vérifie l’accès puis change le compte actif et arrête la musique précédente. Un accès refusé ou indisponible ne bloque pas les autres résultats.
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
-- L’enchaînement normal des épisodes reste dans la saison courante.
+- L’enchaînement normal passe aux saisons suivantes et ignore les saisons vides. Une saison dont le chargement échoue n’est pas sautée silencieusement : une action Réessayer est proposée. Les spéciaux (saison 0) ne basculent pas automatiquement vers les saisons normales.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.
-- Trickplay, Cast, widgets, navigation musicale avancée et mode **Pilote** (télécommande/administration) ne sont pas terminés.
+- Trickplay, Cast, widgets, playlists musicales avancées et mode **Pilote** (télécommande/administration) ne sont pas terminés.
 - Le Picture-in-Picture dépend du support et de l’autorisation Android. Il masque les menus et le compte à rebours suivant : développer la fenêtre pour changer de qualité, consulter la file ou lancer l’épisode suivant. Quitter avec Accueil pendant une pause n’ouvre pas automatiquement une petite fenêtre.
 - Un fichier absent du serveur peut produire une erreur HTTP 500 ; le lecteur permet de passer au titre suivant dans une file.
 - La signature et la distribution d’une version de production stable restent à mettre en place.

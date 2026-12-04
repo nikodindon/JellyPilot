@@ -50,11 +50,13 @@ import fr.jellypilot.app.core.designsystem.component.EmptyState
 import fr.jellypilot.app.core.designsystem.component.ErrorState
 import fr.jellypilot.app.core.designsystem.component.PosterCard
 import fr.jellypilot.app.core.designsystem.component.ShimmerBox
+import fr.jellypilot.app.domain.model.CollectionType
 
 @Composable
 fun LibraryScreen(
     onOpenDetail: (String) -> Unit,
     onPlayRandom: (fr.jellypilot.app.domain.model.RandomPlaybackSelection) -> Unit,
+    onOpenArtists: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -106,6 +108,11 @@ fun LibraryScreen(
         }
 
         FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.selected?.takeIf { it.collectionType == CollectionType.Music }?.let { library ->
+                TextButton(onClick = {
+                    onOpenArtists(library.id)
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.music_artists)) }
+            }
             OutlinedButton(onClick = { showFilters = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Tune, contentDescription = null)
                 Text(stringResource(R.string.library_filters_short), modifier = Modifier.padding(start = 8.dp))

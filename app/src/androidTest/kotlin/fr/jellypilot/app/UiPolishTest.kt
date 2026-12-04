@@ -29,6 +29,73 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UiPolishTest {
     @Test
+    fun artistCardOpensItsScopedAlbumCatalogue() {
+        var opened: String? = null
+        val artist = MediaItem("artist-id", "AC/DC", MediaKind.Other)
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.music.MusicBrowseContent(
+                    fr.jellypilot.app.feature.music
+                        .MusicBrowseState(items = listOf(artist), loading = false, ended = true),
+                    null,
+                    {},
+                    { opened = it.id },
+                    {},
+                    {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("AC/DC").performClick()
+        composeRule.runOnIdle { assertEquals("artist-id", opened) }
+    }
+
+    @Test
+    fun albumBrowseRetryPreservesTheExistingAlbums() {
+        var retries = 0
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.music.MusicBrowseContent(
+                    fr.jellypilot.app.feature.music.MusicBrowseState(
+                        items = listOf(MediaItem("album", "Back in Black", MediaKind.Album)),
+                        loading = false,
+                        error = fr.jellypilot.app.core.common.AppError.Network,
+                    ),
+                    "AC/DC",
+                    {},
+                    {},
+                    {},
+                    { retries++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Back in Black").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.action_retry)).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
+    fun nextEpisodeLookupErrorsOfferRetry() {
+        var retries = 0
+        val plan =
+            io.mockk.mockk<fr.jellypilot.app.domain.model.PlaybackPlan> {
+                io.mockk.every { episodeNumber } returns 1
+                io.mockk.every { offlineDownloadId } returns null
+            }
+        composeRule.setContent {
+            JellyPilotTheme {
+                fr.jellypilot.app.feature.player.NextEpisodeStatus(
+                    fr.jellypilot.app.feature.player
+                        .PlayerUiState(plan = plan, isEnded = true, nextEpisodeError = true),
+                    { retries++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.player_next_lookup_failed)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.action_retry)).performClick()
+        composeRule.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
     fun downloadBatchShowsCountAndWaitsForConfirmation() {
         var confirmed = 0
         val parent = MediaItem("album", "Test album", MediaKind.Album)

@@ -66,6 +66,7 @@ fun BaseItemDto.toMediaItem(serverUrl: String): MediaItem {
         taglines = taglines.orEmpty(),
         albumId = albumId?.toString(),
         albumName = album,
+        seriesId = seriesId?.toString(),
         parentId = parentId?.toString(),
         artist = artists.orEmpty().joinToString(", ").ifBlank { null },
     )

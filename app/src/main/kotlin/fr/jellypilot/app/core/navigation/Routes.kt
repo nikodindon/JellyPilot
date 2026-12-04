@@ -33,6 +33,18 @@ data object ProfileRoute
 data object DownloadsRoute
 
 @Serializable
+data class ArtistsRoute(
+    val libraryId: String,
+)
+
+@Serializable
+data class ArtistAlbumsRoute(
+    val libraryId: String,
+    val artistId: String,
+    val artistName: String,
+)
+
+@Serializable
 data class DetailRoute(
     val itemId: String,
 )

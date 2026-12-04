@@ -11,6 +11,15 @@
 
     <!-- Common actions -->
     <string name="action_retry">Retry</string>
+    <string name="player_next_lookup_failed">Unable to find the next episode. Check the connection and retry.</string>
+    <string name="player_next_lookup_loading">Finding the next episode…</string>
+    <string name="player_series_finished">No more available episodes.</string>
+    <string name="music_artists">Artists</string>
+    <string name="music_artists_note">Album artists in this library. Open an artist to browse their albums.</string>
+    <string name="music_artist_search">Search artists</string>
+    <string name="music_album_search">Search albums</string>
+    <string name="music_browse_failed">Music catalogue unavailable. Check the connection or sign in again.</string>
+    <string name="cd_music_browse">Artwork for %1$s</string>
     <string name="downloads_title">Downloads</string>
     <string name="download_album">Download album</string>
     <string name="download_season">Download season</string>
