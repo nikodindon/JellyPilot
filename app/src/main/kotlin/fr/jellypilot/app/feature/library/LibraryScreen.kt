@@ -53,7 +53,7 @@ import fr.jellypilot.app.core.designsystem.component.ShimmerBox
 import fr.jellypilot.app.domain.model.CollectionType
 
 @Composable
-fun LibraryScreen(
+internal fun SingleLibraryScreen(
     onOpenDetail: (String) -> Unit,
     onPlayRandom: (fr.jellypilot.app.domain.model.RandomPlaybackSelection) -> Unit,
     onOpenArtists: (String) -> Unit,

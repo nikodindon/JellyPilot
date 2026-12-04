@@ -21,6 +21,12 @@ data object HomeRoute
 data object LibraryRoute
 
 @Serializable
+data class LibraryBrowseRoute(
+    val libraryId: String,
+    val accountLabel: String,
+)
+
+@Serializable
 data object SearchRoute
 
 @Serializable

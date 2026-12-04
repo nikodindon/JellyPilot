@@ -14,7 +14,9 @@ import fr.jellypilot.app.core.security.SavedSessionStore
 import fr.jellypilot.app.core.security.Session
 import fr.jellypilot.app.core.security.SessionManager
 import fr.jellypilot.app.data.model.toMediaItem
+import fr.jellypilot.app.data.model.toMediaLibrary
 import fr.jellypilot.app.domain.model.MediaKind
+import fr.jellypilot.app.domain.model.MediaLibrary
 import fr.jellypilot.app.domain.model.SearchAccount
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -23,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.userApi
+import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import java.util.UUID
@@ -127,6 +130,26 @@ class FederatedCatalogRepository
                     val owner = credentials(account) ?: return@runCatchingApi AppResult.Failure(AppError.Unauthorized)
                     val api = client.api(owner.serverUrl, owner.token)
                     fetchFederatedHome(api, owner)
+                }
+            }
+
+        suspend fun libraries(account: SearchAccount): AppResult<List<MediaLibrary>> =
+            withContext(io) {
+                runCatchingApi {
+                    val owner = credentials(account) ?: return@runCatchingApi AppResult.Failure(AppError.Unauthorized)
+                    val items =
+                        client
+                            .api(owner.serverUrl, owner.token)
+                            .userViewsApi
+                            .getUserViews(userId = UUID.fromString(owner.userId))
+                            .content.items
+                    AppResult.Success(
+                        items
+                            .map { it.toMediaLibrary() }
+                            .filter { it.name.isNotBlank() }
+                            .distinctBy { it.id }
+                            .sortedBy { it.collectionType.ordinal },
+                    )
                 }
             }
 

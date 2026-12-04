@@ -191,6 +191,10 @@
     <string name="search_server_unavailable">Ce serveur ne répond pas. Les autres résultats restent disponibles.</string>
     <string name="search_switch_title">Changer de compte pour ouvrir ce média ?</string>
     <string name="home_active_account">Compte actif</string>
+    <string name="library_all_title">Toutes vos bibliothèques</string>
+    <string name="library_all_note">Choisissez une bibliothèque par compte. Une confirmation est demandée avant de changer de compte ; la musique en cours sera arrêtée.</string>
+    <string name="library_switch_title">Changer de compte pour parcourir cette bibliothèque ?</string>
+    <string name="library_switch_body">Ouvrir « %1$s » sur %2$s ? L’app vérifiera cet accès, arrêtera la musique en cours et utilisera ce compte pour parcourir et lire les médias.</string>
     <string name="home_all_accounts_title">Tous vos serveurs</string>
     <string name="home_all_accounts_note">Les rangées restent séparées par compte. Ouvrir un média distant nécessite une confirmation avant de changer de compte.</string>
     <string name="home_refresh_accounts">Actualiser les serveurs</string>

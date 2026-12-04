@@ -60,6 +60,18 @@ Version 0.2.8 validation: 125 JVM tests and 28 instrumented tests on Android 15,
 Real home rows/artwork from two saved accounts and confirmed remote detail opening were checked on the phone;
 no playback or watched-state mutation was requested by this check. Merged library browsing remains future work.
 
+Version 0.2.9 adds an all-account library index (`FederatedLibraryViewModel`) using isolated `/Users/{id}/Views`
+requests through the same repository. It retains source identity even for identical library IDs, limits concurrent
+accounts to two, times out each source after 20 seconds, and supports independent retries and retained stale lists.
+Choosing a remote library requires confirmation and verified activation before navigation. Saved tabs are cleared
+after switching; `LibraryBrowseRoute` creates a fresh active-account library ViewModel with the requested library ID
+in its SavedStateHandle. A missing requested library reports NotFound instead of silently choosing another one.
+The browse screen labels the origin account and retains existing paging, filters, artists and random playback.
+This is a grouped library index, not a merged media grid. The default active-account screen remains available.
+Validation: 136 JVM tests, 30 instrumented tests on Android 15, ktlint, detekt and lint. Real checks covered both
+accounts' library lists, confirmed remote film browsing, return to the original account's requested music library,
+and Artists → Albums → Tracks without starting playback, downloads or watched-state mutations.
+
 Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
 `/UserLibrary/Items/{id}` and similar items.
 

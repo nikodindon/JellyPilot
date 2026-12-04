@@ -191,6 +191,10 @@
     <string name="search_server_unavailable">This server is not responding. Other results remain available.</string>
     <string name="search_switch_title">Switch account to open this media?</string>
     <string name="home_active_account">Active account</string>
+    <string name="library_all_title">All your libraries</string>
+    <string name="library_all_note">Choose a library by account. Switching accounts requires confirmation and will stop any music currently playing.</string>
+    <string name="library_switch_title">Switch account to browse this library?</string>
+    <string name="library_switch_body">Open “%1$s” on %2$s? The app will verify access, stop any music currently playing and use this account to browse and play media.</string>
     <string name="home_all_accounts_title">All your servers</string>
     <string name="home_all_accounts_note">Rows remain grouped by account. Opening remote media requires confirmation before switching accounts.</string>
     <string name="home_refresh_accounts">Refresh servers</string>

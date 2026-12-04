@@ -1,6 +1,7 @@
 package fr.jellypilot.app.feature.library
 
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -49,6 +50,7 @@ class LibraryViewModel
         private val getLibraries: GetLibrariesUseCase,
         private val libraryRepository: LibraryRepository,
         private val itemRepository: fr.jellypilot.app.data.repository.ItemRepository,
+        private val saved: SavedStateHandle = SavedStateHandle(),
     ) : ViewModel() {
         private val _state = MutableStateFlow(LibraryUiState())
         val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -121,8 +123,22 @@ class LibraryViewModel
                 when (val result = getLibraries()) {
                     is AppResult.Success -> {
                         val libraries = result.data
+                        val requested = saved.get<String>("libraryId")
+                        if (requested != null && libraries.none { it.id == requested }) {
+                            selectedLibrary.value = null
+                            _state.update {
+                                it.copy(
+                                    isLoadingLibraries = false,
+                                    libraries = libraries,
+                                    selected = null,
+                                    error = AppError.NotFound,
+                                )
+                            }
+                            return@launch
+                        }
                         val preferred =
-                            libraries.firstOrNull { it.collectionType == CollectionType.Movies }
+                            libraries.firstOrNull { it.id == saved.get<String>("libraryId") }
+                                ?: libraries.firstOrNull { it.collectionType == CollectionType.Movies }
                                 ?: libraries.firstOrNull()
                         selectedLibrary.value = preferred
                         _state.update {

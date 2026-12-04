@@ -30,6 +30,60 @@ class FederatedHomeRepositoryTest {
     private val user = "00000000-0000-0000-0000-000000000002"
 
     @Test
+    fun `library views use isolated source credentials without activating accounts`() =
+        runBlocking {
+            val firstHeaders = CopyOnWriteArrayList<String>()
+            val otherHeaders = CopyOnWriteArrayList<String>()
+            val first = server("First library", firstHeaders)
+            val other = server("Other library", otherHeaders)
+            try {
+                val active = session(first, "fake-first-token")
+                val remote = session(other, "fake-other-token")
+                val sessions = mockk<SessionManager> { every { current() } returns active }
+                val vault = mockk<SavedSessionStore> { every { read(any()) } returns remote }
+                val repository = repository(active, remote, sessions, vault)
+                val one = repository.libraries(account(active)) as AppResult.Success
+                val two = repository.libraries(account(remote)) as AppResult.Success
+                assertEquals("First library", one.data.single().name)
+                assertEquals("Other library", two.data.single().name)
+                assertTrue(firstHeaders.single().contains(active.token))
+                assertTrue(otherHeaders.single().contains(remote.token))
+                assertTrue(!otherHeaders.single().contains(active.token))
+                assertTrue(
+                    first
+                        .takeRequest()
+                        .path
+                        .orEmpty()
+                        .contains("Views"),
+                )
+                coVerify(exactly = 0) { sessions.save(any()) }
+            } finally {
+                first.shutdown()
+                other.shutdown()
+            }
+        }
+
+    @Test
+    fun `refused library views report unauthorized`() =
+        runBlocking {
+            val server = server("Denied", CopyOnWriteArrayList(), deny = true)
+            try {
+                val active = session(server, "fake-token")
+                val sessions = mockk<SessionManager> { every { current() } returns active }
+                val result =
+                    repository(
+                        active,
+                        active,
+                        sessions,
+                        mockk(),
+                    ).libraries(account(active)) as AppResult.Failure
+                assertEquals(AppError.Unauthorized, result.error)
+            } finally {
+                server.shutdown()
+            }
+        }
+
+    @Test
     fun `home rows use only the correct source credentials without activating either account`() =
         runBlocking {
             val firstHeaders = CopyOnWriteArrayList<String>()

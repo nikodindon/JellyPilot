@@ -154,6 +154,14 @@ fun JellyPilotNavHost(
 
             composable<LibraryRoute> {
                 LibraryScreen(
+                    onOpenLibrary = { selection, switched ->
+                        if (switched) {
+                            navController.navigate(HomeRoute) { popUpTo<HomeRoute> { inclusive = true } }
+                            navController.clearSavedTabs()
+                            navController.navigate(LibraryRoute)
+                        }
+                        navController.navigate(LibraryBrowseRoute(selection.library.id, selection.account.label))
+                    },
                     onOpenArtists = { navController.navigate(ArtistsRoute(it)) },
                     onPlayRandom = { item -> navController.navigateRandomItem(item) },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
@@ -165,6 +173,17 @@ fun JellyPilotNavHost(
                     onOpenItem = { id, switched ->
                         navController.openScopedDetail(id, switched)
                     },
+                )
+            }
+
+            composable<LibraryBrowseRoute> { entry ->
+                val route = entry.toRoute<LibraryBrowseRoute>()
+                fr.jellypilot.app.feature.library.LibraryBrowseScreen(
+                    accountLabel = route.accountLabel,
+                    onBack = { navController.popBackStack() },
+                    onOpenDetail = { navController.navigate(DetailRoute(it)) },
+                    onPlayRandom = { navController.navigateRandomItem(it) },
+                    onOpenArtists = { navController.navigate(ArtistsRoute(it)) },
                 )
             }
 
