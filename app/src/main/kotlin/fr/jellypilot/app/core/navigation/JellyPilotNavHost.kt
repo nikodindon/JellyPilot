@@ -154,6 +154,7 @@ fun JellyPilotNavHost(
 
             composable<LibraryRoute> {
                 LibraryScreen(
+                    onOpenPlaylists = { navController.navigate(PlaylistsRoute()) },
                     onOpenLibrary = { selection, switched ->
                         if (switched) {
                             navController.navigate(HomeRoute) { popUpTo<HomeRoute> { inclusive = true } }
@@ -179,6 +180,7 @@ fun JellyPilotNavHost(
             composable<LibraryBrowseRoute> { entry ->
                 val route = entry.toRoute<LibraryBrowseRoute>()
                 fr.jellypilot.app.feature.library.LibraryBrowseScreen(
+                    onOpenPlaylists = { navController.navigate(PlaylistsRoute()) },
                     accountLabel = route.accountLabel,
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { navController.navigate(DetailRoute(it)) },
@@ -211,6 +213,7 @@ fun JellyPilotNavHost(
 
             composable<DetailRoute> {
                 DetailScreen(
+                    onAddToPlaylist = { navController.navigate(PlaylistsRoute(it)) },
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { itemId -> navController.navigate(DetailRoute(itemId)) },
                     onPlay = { itemId -> navController.navigate(PlayerRoute(itemId)) },
@@ -228,6 +231,17 @@ fun JellyPilotNavHost(
                         } else {
                             navController.navigate(PlayerRoute(entry.item.id, offlineDownloadId = entry.id))
                         }
+                    },
+                )
+            }
+
+            composable<PlaylistsRoute> {
+                fr.jellypilot.app.feature.music.PlaylistScreen(
+                    onBack = { navController.popBackStack() },
+                    onPlay = { itemId, playlistId, index, shuffle ->
+                        navController.navigate(
+                            MusicRoute(itemId, shuffle = shuffle, playlistId = playlistId, playlistStartIndex = index),
+                        )
                     },
                 )
             }

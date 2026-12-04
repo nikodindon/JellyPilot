@@ -39,6 +39,11 @@ data object ProfileRoute
 data object DownloadsRoute
 
 @Serializable
+data class PlaylistsRoute(
+    val addItemId: String? = null,
+)
+
+@Serializable
 data class ArtistsRoute(
     val libraryId: String,
 )
@@ -73,4 +78,6 @@ data class MusicRoute(
     val favoritesOnly: Boolean = false,
     val unplayedOnly: Boolean = false,
     val offlineDownloadId: String? = null,
+    val playlistId: String? = null,
+    val playlistStartIndex: Int = 0,
 )

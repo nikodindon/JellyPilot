@@ -40,11 +40,18 @@ internal fun LibraryBrowseScreen(
     onOpenDetail: (String) -> Unit,
     onPlayRandom: (RandomPlaybackSelection) -> Unit,
     onOpenArtists: (String) -> Unit,
+    onOpenPlaylists: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TextButton(onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cd_back)) }
         Text(accountLabel, modifier = Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelLarge)
-        SingleLibraryScreen(onOpenDetail, onPlayRandom, onOpenArtists, Modifier.weight(1f))
+        SingleLibraryScreen(
+            onOpenDetail,
+            onPlayRandom,
+            onOpenArtists,
+            Modifier.weight(1f),
+            onOpenPlaylists = onOpenPlaylists,
+        )
     }
 }
 
@@ -56,6 +63,7 @@ fun LibraryScreen(
     onOpenLibrary: (ScopedLibrary, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FederatedLibraryViewModel = hiltViewModel(),
+    onOpenPlaylists: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(state.allServers && state.pending == null) { viewModel.selectAll(false) }
@@ -112,7 +120,13 @@ fun LibraryScreen(
         if (state.allServers) {
             FederatedLibraryContent(state, viewModel::refresh, viewModel::retry, viewModel::open)
         } else {
-            SingleLibraryScreen(onOpenDetail, onPlayRandom, onOpenArtists, Modifier.weight(1f))
+            SingleLibraryScreen(
+                onOpenDetail,
+                onPlayRandom,
+                onOpenArtists,
+                Modifier.weight(1f),
+                onOpenPlaylists = onOpenPlaylists,
+            )
         }
     }
 }

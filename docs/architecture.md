@@ -72,6 +72,31 @@ Validation: 136 JVM tests, 30 instrumented tests on Android 15, ktlint, detekt a
 accounts' library lists, confirmed remote film browsing, return to the original account's requested music library,
 and Artists → Albums → Tracks without starting playback, downloads or watched-state mutations.
 
+### Jellyfin playlists (0.2.10)
+
+`PlaylistRepository` scopes every read and write to the captured active server/user; an account mismatch returns
+Unauthorized before any request. Calls use the authenticated SDK on the IO dispatcher. Creation explicitly requests
+audio media type, private visibility and no extra shares. Playlists and entries load in pages of 50.
+`PlaylistViewModel` serializes writes against loading, keeps existing entries after failure and never retries a write
+automatically. Creation opens the new playlist in management mode. Album additions use Jellyfin's album expansion;
+the server may ignore additions already present. Removal and ordering use `PlaylistItemId`, not the underlying media
+UUID, preserving distinct occurrences of duplicate tracks. Whole-playlist deletion rechecks that the target is a
+Playlist before calling the delete endpoint; ordinary audio/video files cannot be deleted through this action.
+Additions, removals and whole-playlist deletion have confirmation dialogs. Naming and sharing edits remain future work.
+
+Music playback loads all playlist pages before replacing the local queue, preserving order and duplicate audio items.
+An empty or interrupted catalogue is not replaced with the selected track alone. The owner is checked again before
+binding the resulting queue, and normal local queue persistence/repeat/shuffle behavior is retained. An already-playing
+queue is a snapshot: remote playlist edits do not mutate it. This is not an offline playlist download.
+
+Validation: 147 JVM tests and 33 Android 15 instrumented tests, ktlint, detekt and Android lint. HTTP simulation covers
+private creation, source authentication, entry-ID mutations, pagination, duplicates and deletion type checks; ViewModel
+tests cover serialized submission and failed mutations. UI tests cover correct duplicate occurrence selection and
+disabled actions while busy or missing an add source. Real-device checks created a disposable private playlist, added
+two tracks, reordered and removed entries, played one track then paused, and deleted only that test playlist. Readding
+an existing track was ignored by the tested Jellyfin server. Album expansion is covered by request construction/tests,
+not a real album addition. The existing offline test file remained present at 4,071,639 bytes.
+
 Detail is cache-first: the Room payload is rendered immediately when present, then refreshed from
 `/UserLibrary/Items/{id}` and similar items.
 

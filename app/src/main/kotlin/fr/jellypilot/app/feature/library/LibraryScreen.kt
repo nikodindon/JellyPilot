@@ -59,6 +59,7 @@ internal fun SingleLibraryScreen(
     onOpenArtists: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
+    onOpenPlaylists: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsLazyPagingItems()
@@ -108,6 +109,10 @@ internal fun SingleLibraryScreen(
         }
 
         FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(
+                onOpenPlaylists,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.playlist_title)) }
             state.selected?.takeIf { it.collectionType == CollectionType.Music }?.let { library ->
                 TextButton(onClick = {
                     onOpenArtists(library.id)

@@ -74,6 +74,7 @@ fun DetailScreen(
     onPlayRandom: (fr.jellypilot.app.domain.model.RandomPlaybackSelection) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel(),
+    onAddToPlaylist: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(state.randomItem) {
@@ -135,6 +136,7 @@ fun DetailScreen(
                             }
                         },
                         childrenState = state,
+                        onAddToPlaylist = { onAddToPlaylist(item.id) },
                         onRetryChildren = viewModel::loadChildren,
                         onPlayEpisode = onPlay,
                         onPlayMusic = onPlayMusic,
@@ -164,6 +166,7 @@ private fun DetailContent(
     onPlayEpisode: (String) -> Unit,
     onPlayMusic: (String) -> Unit,
     onToggleUserData: (DetailAction) -> Unit,
+    onAddToPlaylist: () -> Unit,
 ) {
     var overviewExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -212,6 +215,15 @@ private fun DetailContent(
                 onPlayed = { onToggleUserData(DetailAction.Played) },
                 onRandom = { onToggleUserData(DetailAction.Random) },
             )
+        }
+        if (item.kind == fr.jellypilot.app.domain.model.MediaKind.Audio ||
+            item.kind == fr.jellypilot.app.domain.model.MediaKind.Album
+        ) {
+            item(key = "playlist-add") {
+                TextButton(onAddToPlaylist, modifier = Modifier.padding(horizontal = 20.dp).height(48.dp)) {
+                    Text(stringResource(R.string.playlist_add))
+                }
+            }
         }
         item(key = "download") {
             Column(Modifier.padding(horizontal = 20.dp)) {

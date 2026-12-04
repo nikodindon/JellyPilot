@@ -34,6 +34,7 @@ Ouvrir la préversion la plus récente et télécharger `JellyPilot-preview.apk`
 | Qualité vidéo | Menu du lecteur : original/automatique, 1080p/8 Mb/s, 720p/4 Mb/s, 480p/1,5 Mb/s, 360p/750 kb/s, 240p/400 kb/s ; reprise à la position courante, choix mémorisé |
 | Files vidéo | Épisode suivant dans la saison puis dans les saisons suivantes ; lecture aléatoire continue sans répétition, file persistée et modification des titres à venir |
 | Musique | Lecture MP3 directe, file modifiable, aléatoire/répétition, mini-lecteur, arrière-plan et commandes système ; restauration locale de la file, de la position et de l’ordre aléatoire après arrêt du processus |
+| Playlists Jellyfin | Création privée, ajout d’un morceau ou d’un album, parcours paginé, changement d’ordre, retrait d’une occurrence et suppression avec confirmation ; lecture dans l’ordre ou en aléatoire |
 | Interface | Thèmes sombre/clair/système, couleur dynamique optionnelle, pochettes carrées, lecteur musical teinté par la pochette |
 
 La lecture musicale aléatoire lancée depuis une bibliothèque construit sa file depuis **tous les morceaux de cette bibliothèque**, tous albums et artistes confondus, en respectant les filtres favoris/non-vus. Le premier morceau démarre sans attendre le catalogue complet ; les suivants sont ajoutés par pages sans interrompre la lecture. Pendant ce chargement, Suivant utilise les titres déjà ajoutés. Lancée depuis un album, la lecture reste limitée à cet album.
@@ -41,6 +42,10 @@ La lecture musicale aléatoire lancée depuis une bibliothèque construit sa fil
 La file musicale est sauvegardée localement pour le serveur et le compte actifs. Elle revient **en pause** au redémarrage, sans lecture automatique. La position est enregistrée environ toutes les cinq secondes et lors des principales commandes. Si le processus est arrêté pendant le chargement du catalogue, seuls les titres déjà chargés sont restaurés. Un compteur indique le chargement en cours ; une interruption du catalogue laisse les titres disponibles et propose de réessayer.
 
 Dans **Bibliothèque → Musiques → Artistes**, parcourir ou rechercher les artistes d’album, puis leurs albums. Les deux listes sont paginées et limitées à la bibliothèque du compte actif. Une fiche d’album conserve les commandes habituelles de lecture, d’aléatoire et de téléchargement. Ce parcours n’agrège pas encore les artistes de plusieurs serveurs.
+
+Dans **Bibliothèque → Compte actif → Playlists musicales**, parcourir les playlists du compte actif ou créer une playlist privée. Depuis la fiche d’un **morceau ou album**, utiliser **Ajouter à une playlist**, choisir la destination puis confirmer ; Jellyfin développe les albums en morceaux et peut ignorer les titres déjà présents. Dans une playlist, **Monter / Descendre** modifie son ordre, **Retirer** cible uniquement l’occurrence choisie et **Supprimer la playlist** supprime la liste, jamais les fichiers musicaux. Les modifications sont enregistrées sur le serveur et dépendent des droits du compte. Après une erreur de modification, actualiser pour vérifier le résultat avant de réessayer.
+
+La lecture d’une playlist charge toutes ses pages avant de démarrer et conserve son ordre et ses éventuels doublons, ou active l’aléatoire. Seuls les morceaux audio sont lus. Une file déjà lancée est une copie : modifier ou supprimer la playlist Jellyfin ne modifie pas cette file. Cette fonctionnalité ne télécharge pas la playlist pour une utilisation hors ligne.
 
 Les profils vidéo limités demandent un **transcodage côté serveur**, audio compris. Leur disponibilité dépend des droits Jellyfin et des capacités du serveur. « Original/automatique » laisse Jellyfin négocier le flux ; ce n’est pas une mesure automatique du débit réseau.
 
@@ -51,7 +56,8 @@ Les profils vidéo limités demandent un **transcodage côté serveur**, audio c
 - Musique : pas encore de repli transcodé ni de remontée de progression musicale vers Jellyfin. La restauration de file est locale, pour le dernier compte actif, et ne constitue pas un téléchargement hors-ligne.
 - L’enchaînement normal passe aux saisons suivantes et ignore les saisons vides. Une saison dont le chargement échoue n’est pas sautée silencieusement : une action Réessayer est proposée. Les spéciaux (saison 0) ne basculent pas automatiquement vers les saisons normales.
 - Sous-titres : pas de garantie pour PGS/VobSub ou les styles ASS avancés.
-- Trickplay, Cast, widgets, playlists musicales avancées et mode **Pilote** (télécommande/administration) ne sont pas terminés.
+- Playlists : pas encore de renommage, de gestion du partage, de recherche dédiée ni d’édition multi-serveurs. Les listes sont paginées avec « Charger la suite » ; pour déplacer un titre vers une page suivante, charger cette page d’abord. Les modifications simultanées depuis d’autres clients nécessitent une actualisation.
+- Trickplay, Cast, widgets et mode **Pilote** (télécommande/administration) ne sont pas terminés.
 - Le Picture-in-Picture dépend du support et de l’autorisation Android. Il masque les menus et le compte à rebours suivant : développer la fenêtre pour changer de qualité, consulter la file ou lancer l’épisode suivant. Quitter avec Accueil pendant une pause n’ouvre pas automatiquement une petite fenêtre.
 - Un fichier absent du serveur peut produire une erreur HTTP 500 ; le lecteur permet de passer au titre suivant dans une file.
 - La signature et la distribution d’une version de production stable restent à mettre en place.

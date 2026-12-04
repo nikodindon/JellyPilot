@@ -33,10 +33,13 @@ class MusicViewModel
         private val repository: ItemRepository,
         private val sessions: SessionManager,
         private val downloads: fr.jellypilot.app.feature.downloads.DownloadRepository,
+        private val playlists: fr.jellypilot.app.data.repository.PlaylistRepository,
     ) : ViewModel() {
         private val itemId = requireNotNull(savedStateHandle.get<String>("itemId"))
         private val shuffle = savedStateHandle.get<Boolean>("shuffle") ?: false
         private val randomParentId = savedStateHandle.get<String>("randomParentId")
+        private val playlistId = savedStateHandle.get<String>("playlistId")
+        private val playlistOwner = playlists.owner()
         private val randomOptions =
             fr.jellypilot.app.domain.model.LibraryOptions(
                 favoritesOnly = savedStateHandle.get<Boolean>("favoritesOnly") ?: false,
@@ -86,7 +89,9 @@ class MusicViewModel
             loadJob =
                 viewModelScope.launch {
                     try {
-                        withTimeoutOrNull(QUEUE_TIMEOUT_MS) { loadQueue(player) } ?: run { markLoadError() }
+                        withTimeoutOrNull(QUEUE_TIMEOUT_MS) {
+                            if (playlistId != null) loadPlaylist(player, playlistId) else loadQueue(player)
+                        } ?: run { markLoadError() }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (_: IllegalStateException) {
@@ -276,6 +281,79 @@ class MusicViewModel
             player.play()
             savedStateHandle["musicStarted"] = true
             _loading.value = false
+        }
+
+        private suspend fun loadPlaylist(
+            player: MediaController,
+            id: String,
+        ) {
+            val owner =
+                playlistOwner ?: run {
+                    markLoadError()
+                    return
+                }
+            val result = playlists.tracks(owner, id)
+            val session = sessions.current()
+            if (result !is AppResult.Success || session == null) {
+                markLoadError()
+                return
+            }
+            if (session.serverUrl != owner.serverUrl || session.userId != owner.userId) {
+                markLoadError()
+                return
+            }
+            val tracks = result.data
+            val requested = savedStateHandle.get<Int>("playlistStartIndex") ?: 0
+            val index =
+                if (tracks.getOrNull(requested)?.id ==
+                    itemId
+                ) {
+                    requested
+                } else {
+                    tracks.indexOfFirst { it.id == itemId }
+                }
+            if (index < 0) {
+                markLoadError()
+                return
+            }
+            val queue =
+                tracks.map { track ->
+                    val uri =
+                        session.serverUrl
+                            .toHttpUrl()
+                            .newBuilder()
+                            .addPathSegment("Audio")
+                            .addPathSegment(track.id)
+                            .addPathSegment("stream")
+                            .addQueryParameter("static", "true")
+                            .build()
+                    MediaItem
+                        .Builder()
+                        .setMediaId(track.id)
+                        .setUri(uri.toString())
+                        .setMediaMetadata(
+                            MediaMetadata
+                                .Builder()
+                                .setTitle(track.name)
+                                .setArtist(track.artist)
+                                .setAlbumTitle(track.albumName)
+                                .setArtworkUri(track.posterUrl?.let(Uri::parse))
+                                .setExtras(
+                                    android.os.Bundle().apply {
+                                        putLong(
+                                            "durationMs",
+                                            fr.jellypilot.app.core.playback.PlaybackMath
+                                                .ticksToMs(track.runtimeTicks),
+                                        )
+                                    },
+                                ).build(),
+                        ).build()
+                }
+            player.shuffleModeEnabled = shuffle
+            player.setMediaItems(queue, index, 0L)
+            player.prepare()
+            player.play()
+            savedStateHandle["musicStarted"] = true
         }
 
         private suspend fun loadOffline(
